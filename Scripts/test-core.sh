@@ -7,9 +7,22 @@ OUT="$ROOT/build/test-results"
 mkdir -p "$OUT"
 cd "$ROOT/Packages/SilensCore"
 
+# Stale raw profiles from earlier runs would skew the merge.
+CODECOV_DIR=$(dirname "$(swift test --show-codecov-path)")
+rm -rf "$CODECOV_DIR"
+
 swift test --enable-code-coverage --xunit-output "$OUT/silenscore.xml"
 
-JSON=$(swift test --show-codecov-path)
+# One test bundle per module: SwiftPM's own JSON covers only one of them, so export across all bundles.
+BIN_DIR=$(swift build --show-bin-path)
+OBJECTS=()
+for bundle in "$BIN_DIR"/*Tests.xctest; do
+    OBJECTS+=(-object "$bundle/Contents/MacOS/${${bundle:t}%.xctest}")
+done
+JSON="$OUT/coverage.json"
+xcrun llvm-cov export -format=text -summary-only -instr-profile "$CODECOV_DIR/default.profdata" \
+    "${OBJECTS[@]:1}" > "$JSON"
+
 python3 - "$JSON" <<'PY' | tee "$OUT/coverage.txt"
 import json, sys, os
 data = json.load(open(sys.argv[1]))["data"][0]

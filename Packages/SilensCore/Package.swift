@@ -10,9 +10,19 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "AudioHAL", targets: ["AudioHAL"]),
+        .library(name: "ProcessMonitor", targets: ["ProcessMonitor"]),
+        .library(name: "OutputDevices", targets: ["OutputDevices"]),
+        .library(name: "Preferences", targets: ["Preferences"]),
     ],
     targets: [
         .target(name: "AudioHAL", swiftSettings: strict),
+        .target(name: "ProcessMonitor", dependencies: ["AudioHAL"], swiftSettings: strict),
+        .target(name: "OutputDevices", dependencies: ["AudioHAL"], swiftSettings: strict),
+        .target(name: "Preferences", swiftSettings: strict),
+
         .testTarget(name: "AudioHALTests", dependencies: ["AudioHAL"], swiftSettings: strict),
+        .testTarget(name: "ProcessMonitorTests", dependencies: ["ProcessMonitor"], swiftSettings: strict),
+        .testTarget(name: "OutputDevicesTests", dependencies: ["OutputDevices"], swiftSettings: strict),
+        .testTarget(name: "PreferencesTests", dependencies: ["Preferences"], swiftSettings: strict),
     ]
 )

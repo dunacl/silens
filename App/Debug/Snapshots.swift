@@ -1,0 +1,85 @@
+#if DEBUG
+import AppKit
+import Preferences
+import SwiftUI
+
+/// Debug only: `Silens --snapshot-dir <dir>` renders the menu in every style × theme to PNGs and quits.
+/// Lets us check the Theme layer without screen-recording permission (renders inside our own process).
+@MainActor
+enum Snapshots {
+    static func runIfRequested(model: AppModel) {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--snapshot-dir"), i + 1 < args.count else { return }
+        let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.5))   // let the monitors publish
+            for style in AppearanceStyle.allCases {
+                for theme in [ThemeChoice.light, .dark] {
+                    render(model: model, style: style, theme: theme,
+                           to: dir.appendingPathComponent("menu-\(style.rawValue)-\(theme.rawValue).png"))
+                }
+            }
+            for theme in [ThemeChoice.light, .dark] {
+                renderView(GeneralSettingsView(preferences: model.preferences).environment(\.silensStyle, .classic).frame(width: 480),
+                           theme: theme, to: dir.appendingPathComponent("settings-general-classic-\(theme.rawValue).png"))
+                renderView(AppearanceSettingsView(preferences: model.preferences).environment(\.silensStyle, .classic).frame(width: 480),
+                           theme: theme, to: dir.appendingPathComponent("settings-appearance-classic-\(theme.rawValue).png"))
+                renderView(PermissionsSettingsView().environment(\.silensStyle, .classic).frame(width: 480),
+                           theme: theme, to: dir.appendingPathComponent("settings-permissions-classic-\(theme.rawValue).png"))
+            }
+            // Live propagation: one hosted view, flip the stored preference, snapshot after each change.
+            let original = model.preferences.value.style
+            let live = LiveHost(model: model)
+            for style in [AppearanceStyle.classic, .liquidGlass, .classic] {
+                model.preferences.value.style = style
+                try? await Task.sleep(for: .milliseconds(300))
+                live.snapshot(to: dir.appendingPathComponent("live-\(style.rawValue)-\(Int(Date().timeIntervalSince1970 * 1000) % 100000).png"))
+            }
+            model.preferences.value.style = original
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
+    @MainActor final class LiveHost {
+        let host: NSHostingView<MenuView>
+        let window: NSWindow
+        init(model: AppModel) {
+            host = NSHostingView(rootView: MenuView(model: model))
+            host.appearance = NSAppearance(named: .darkAqua)
+            window = NSWindow(contentRect: NSRect(origin: .init(x: 200, y: 200), size: host.fittingSize),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            window.orderFrontRegardless()
+        }
+        func snapshot(to url: URL) {
+            host.layoutSubtreeIfNeeded()
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        }
+    }
+
+    private static func render(model: AppModel, style: AppearanceStyle, theme: ThemeChoice, to url: URL) {
+        renderView(MenuView(model: model, styleOverride: style), theme: theme, to: url)
+    }
+
+    private static func renderView(_ root: some View, theme: ThemeChoice, to url: URL) {
+        let host = NSHostingView(rootView: root.background(Color(nsColor: .windowBackgroundColor)))
+        host.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        let size = host.fittingSize
+        let window = NSWindow(contentRect: NSRect(origin: .init(x: 200, y: 200), size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        window.appearance = host.appearance
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.orderFrontRegardless()
+        host.layoutSubtreeIfNeeded()
+        host.display()
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        window.orderOut(nil)
+    }
+}
+#endif

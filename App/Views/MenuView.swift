@@ -1,32 +1,57 @@
+import AppKit
+import Preferences
 import SwiftUI
 
 struct MenuView: View {
     let model: AppModel
+    /// Debug snapshots render a given style without changing the user's preference.
+    var styleOverride: AppearanceStyle? = nil
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        SilensPanel {
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                AppsSection(apps: model.visibleApps)
+                OutputSection(model: model)
+                if let error = model.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                footer
+            }
+        }
+        .frame(width: 320)
+        .environment(\.silensStyle, styleOverride ?? model.preferences.value.style)
+    }
+
+    private var header: some View {
+        HStack {
             Text("Silens")
                 .font(.headline)
-
-            Label {
-                if let name = model.outputDeviceName {
-                    Text("Output: \(name)")
-                } else {
-                    Text("No output device")
-                }
-            } icon: {
-                Image(systemName: "hifispeaker")
+            Spacer()
+            Button {
+                openSettings()
+                NSApplication.shared.activate()   // menu-bar-only apps don't come forward on their own (PLAN F6)
+            } label: {
+                Image(systemName: "gearshape")
             }
-            .foregroundStyle(.secondary)
+            .silensButtonStyle()
+            .help(Text("Settings…"))
+            .accessibilityLabel(Text("Settings…"))
+            .keyboardShortcut(",")
+        }
+    }
 
-            Divider()
-
+    private var footer: some View {
+        HStack {
+            Spacer()
             Button("Quit Silens") {
                 NSApplication.shared.terminate(nil)
             }
+            .silensButtonStyle()
             .keyboardShortcut("q")
         }
-        .padding(14)
-        .frame(width: 280, alignment: .leading)
     }
 }

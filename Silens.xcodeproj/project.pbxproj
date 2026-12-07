@@ -8,6 +8,9 @@
 
 /* Begin PBXBuildFile section */
 		5E1E0000000000000000A001 /* AudioHAL in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C001 /* AudioHAL */; };
+		5E1E0000000000000000A002 /* ProcessMonitor in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C003 /* ProcessMonitor */; };
+		5E1E0000000000000000A003 /* OutputDevices in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C004 /* OutputDevices */; };
+		5E1E0000000000000000A004 /* Preferences in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C005 /* Preferences */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +45,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				5E1E0000000000000000A001 /* AudioHAL in Frameworks */,
+				5E1E0000000000000000A002 /* ProcessMonitor in Frameworks */,
+				5E1E0000000000000000A003 /* OutputDevices in Frameworks */,
+				5E1E0000000000000000A004 /* Preferences in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +91,9 @@
 			name = Silens;
 			packageProductDependencies = (
 				5E1E0000000000000000C001 /* AudioHAL */,
+				5E1E0000000000000000C003 /* ProcessMonitor */,
+				5E1E0000000000000000C004 /* OutputDevices */,
+				5E1E0000000000000000C005 /* Preferences */,
 			);
 			productName = Silens;
 			productReference = 5E1E0000000000000000B001 /* Silens.app */;
@@ -278,6 +287,18 @@
 		5E1E0000000000000000C001 /* AudioHAL */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AudioHAL;
+		};
+		5E1E0000000000000000C003 /* ProcessMonitor */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ProcessMonitor;
+		};
+		5E1E0000000000000000C004 /* OutputDevices */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OutputDevices;
+		};
+		5E1E0000000000000000C005 /* Preferences */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Preferences;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
