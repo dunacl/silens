@@ -1,0 +1,98 @@
+name: CI
+
+# Security notes:
+# - Least privilege: the token is read-only; no job here can push, comment or release.
+# - `pull_request` (never `pull_request_target`): PRs from forks run without secrets.
+# - Third-party actions are pinned to full commit SHAs (tag in the comment); Dependabot bumps them.
+# - No `${{ github.event.* }}` values are interpolated into shell scripts (script-injection safe).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test & build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15 = the deployment target, which we can't test by hand: unit tests + launch smoke test run there.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26+
+        run: Scripts/ci-select-xcode.sh
+
+      - name: Unit tests (SilensCore, Swift Testing) + coverage
+        run: Scripts/test-core.sh
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo "### SilensCore coverage — ${RUNNER_OS} ${ImageOS:-}"
+            echo '```'
+            cat build/test-results/coverage.txt 2>/dev/null || echo "no coverage report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.os }}
+          path: build/test-results/
+          retention-days: 14
+
+      - name: Build app (Debug, Swift 6, warnings as errors)
+        run: |
+          xcodebuild -project Silens.xcodeproj -scheme Silens -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath build/ci \
+            CODE_SIGN_IDENTITY=- build -quiet
+
+      - name: Launch smoke test (app must stay up)
+        run: Scripts/smoke-launch.sh build/ci/Build/Products/Debug/Silens.app 8
+
+      # Best effort: runners have no audio hardware or capture permission. Reports, never blocks.
+      - name: Core Audio API smoke test
+        continue-on-error: true
+        run: Scripts/ci-api-smoke.sh
+
+  package:
+    name: Release build (ad-hoc, not notarized)
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26+
+        run: Scripts/ci-select-xcode.sh
+
+      - name: Archive, sign (hardened runtime), DMG
+        run: Scripts/build-release.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Silens-dmg-adhoc
+          path: |
+            build/release/*.dmg
+            build/release/*.sha256
+          if-no-files-found: error
+          retention-days: 7

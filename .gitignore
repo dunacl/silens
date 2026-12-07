@@ -1,0 +1,19 @@
+# Build output
+.build/
+build/
+DerivedData/
+*.xcarchive
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+PLAN.md
+
+# Spikes: generated
+Spikes/dist/
+Spikes/logs/
+
+# macOS
+.DS_Store

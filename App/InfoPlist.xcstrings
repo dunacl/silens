@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleName" : {
+      "shouldTranslate" : false
+    },
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Silens captures each app's audio to change its volume. The audio is processed live on your Mac and is never recorded or sent anywhere." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Silens capta el audio de cada app para cambiar su volumen. El audio se procesa en vivo en tu Mac y nunca se graba ni se envía a ningún lugar." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

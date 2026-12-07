@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "No output device" : {
+      "localizations" : {
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sin dispositivo de salida" } }
+      }
+    },
+    "Output: %@" : {
+      "localizations" : {
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Salida: %@" } }
+      }
+    },
+    "Quit Silens" : {
+      "localizations" : {
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Salir de Silens" } }
+      }
+    },
+    "Silens" : {
+      "shouldTranslate" : false
+    }
+  },
+  "version" : "1.0"
+}

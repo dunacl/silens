@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned actions current (security fixes arrive as PRs, CI runs on them).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  # No Swift package dependencies today; watches if any get added.
+  - package-ecosystem: swift
+    directories:
+      - /Packages/SilensCore
+      - /Spikes
+    schedule:
+      interval: weekly
