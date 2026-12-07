@@ -13,6 +13,10 @@ enum Snapshots {
         let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.5))   // let the monitors publish
+            // If afplay is playing (see the snapshot instructions), show it adjusted: 50 %, balance right.
+            let adjusted = model.visibleApps.first { $0.name == "afplay" }
+            if let adjusted { model.setVolume(.init(gain: 0.5, pan: 0.4), for: adjusted.id) }
+            try? await Task.sleep(for: .milliseconds(800))
             for style in AppearanceStyle.allCases {
                 for theme in [ThemeChoice.light, .dark] {
                     render(model: model, style: style, theme: theme,
@@ -38,6 +42,7 @@ enum Snapshots {
                 live.snapshot(to: dir.appendingPathComponent("live-\(style.rawValue)-\(Int(Date().timeIntervalSince1970 * 1000) % 100000).png"))
             }
             model.preferences.value.style = original
+            if let adjusted { model.resetVolume(for: adjusted.id) }   // before terminate: it never returns
             NSApplication.shared.terminate(nil)
         }
     }

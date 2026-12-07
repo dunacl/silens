@@ -66,6 +66,9 @@ public actor TapEngine {
     /// Diagnostics/tests: whether the app's session currently runs an aggregate (mute-only should not, once primed).
     public func hasAggregate(_ id: AppIdentity) -> Bool { sessions[id]?.outputDeviceID != nil }
 
+    /// Diagnostics/tests: the output device the app's aggregate plays to, if it has one.
+    public func aggregateOutputDevice(_ id: AppIdentity) -> AudioObjectID? { sessions[id]?.outputDeviceID }
+
     // MARK: Reconcile
 
     private func reconcile() {

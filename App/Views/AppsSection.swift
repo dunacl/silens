@@ -20,13 +20,28 @@ struct AppsSection: View {
                 Text("No apps are playing audio.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-            } else {
-                ForEach(apps) { app in
-                    AppRowView(app: app, model: model)
+            } else if apps.count > Self.maxRowsWithoutScrolling {
+                ScrollView {
+                    rows(apps)
                 }
+                .frame(height: 360)
+                .scrollIndicators(.automatic)
+            } else {
+                rows(apps)
             }
         }
         .silensSurface()
+    }
+
+    /// Past this many rows the list scrolls instead of growing the menu off-screen.
+    static let maxRowsWithoutScrolling = 6
+
+    private func rows(_ apps: [AudioApp]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(apps) { app in
+                AppRowView(app: app, model: model)
+            }
+        }
     }
 }
 
@@ -34,9 +49,15 @@ struct AppsSection: View {
 struct AppRowView: View {
     let app: AudioApp
     let model: AppModel
-    @State private var expanded = false
+    @State private var expanded = AppRowView.expandAllForSnapshots
 
     private var volume: AppVolume { model.volume(for: app.id) }
+
+    #if DEBUG
+    static let expandAllForSnapshots = CommandLine.arguments.contains("--snapshot-dir")
+    #else
+    static let expandAllForSnapshots = false
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -75,7 +96,8 @@ struct AppRowView: View {
                     v.muted.toggle()
                     model.setVolume(v, for: app.id)
                 } label: {
-                    Image(systemName: volume.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    Image(systemName: speakerSymbol)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: 18)
                         .foregroundStyle(volume.muted ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 }
@@ -83,13 +105,14 @@ struct AppRowView: View {
                 .accessibilityLabel(volume.muted ? Text("Unmute \(app.name)") : Text("Mute \(app.name)"))
 
                 Slider(value: gainBinding, in: 0...2)
+                    .background(alignment: .center) { UnityTick() }
                     .disabled(volume.muted)
                     .accessibilityLabel(Text("Volume of \(app.name)"))
                     .accessibilityValue(Text(Double(volume.gain), format: .percent.precision(.fractionLength(0))))
 
                 Text(Double(volume.gain), format: .percent.precision(.fractionLength(0)))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(volume.gain > 1 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(percentStyle)
                     .frame(width: 38, alignment: .trailing)
                     .accessibilityHidden(true)
             }
@@ -117,6 +140,23 @@ struct AppRowView: View {
         .padding(.vertical, 2)
     }
 
+    private var speakerSymbol: String {
+        if volume.muted { return "speaker.slash.fill" }
+        switch volume.gain {
+        case 0: return "speaker.fill"
+        case ..<0.5: return "speaker.wave.1.fill"
+        case ...1: return "speaker.wave.2.fill"
+        default: return "speaker.wave.3.fill"
+        }
+    }
+
+    /// Unity reads as secondary; an adjusted level stands out; boost is orange (it can distort).
+    private var percentStyle: AnyShapeStyle {
+        if volume.gain > 1 { return AnyShapeStyle(.orange) }
+        if volume.gain < 1 { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(.secondary)
+    }
+
     /// 0…200 %, snapping to 100 % near it so "back to normal" (= untapped) is easy to hit.
     private var gainBinding: Binding<Double> {
         Binding(
@@ -139,6 +179,16 @@ struct AppRowView: View {
                 model.setVolume(v, for: app.id)
             }
         )
+    }
+}
+
+/// A short mark at the slider's centre: 100 % (the app untouched), where the snap lands.
+private struct UnityTick: View {
+    var body: some View {
+        Capsule()
+            .fill(.tertiary)
+            .frame(width: 2, height: 12)
+            .accessibilityHidden(true)
     }
 }
 
