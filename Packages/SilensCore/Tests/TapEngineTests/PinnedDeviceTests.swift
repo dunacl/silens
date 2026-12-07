@@ -13,7 +13,7 @@ private let otherOutputs: [AudioObject] = {
     return all.filter { $0 != def && (try? $0.hasOutput()) == true && !((try? $0.deviceUID())?.hasPrefix("cl.hint.Silens") ?? true) }
 }()
 
-/// PLAN Phase 3 / spike 11: an app pinned to a non-default device gets its aggregate on *that* device
+/// Phase 3 / spike 11: an app pinned to a non-default device gets its aggregate on *that* device
 /// (same clock as the app: no cross-clock drift). Needs two output devices.
 extension LiveCoreAudio {
     @Suite("Pinned device", .enabled(if: !otherOutputs.isEmpty, "needs SILENS_LIVE_TAP_TESTS=1 and a second output device"))

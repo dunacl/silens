@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Soak test for the real app (PLAN Phase 3: 24 h, no glitches, no leaks).
+# Soak test for the real app (Phase 3: 24 h, no glitches, no leaks).
 # Samples Silens and coreaudiod CPU / memory every minute; at the end (Ctrl-C or after HOURS),
 # summarises growth and the engine's log (IO overloads, rebuilds, failures).
 # Usage: Scripts/soak-app.sh [HOURS=24]

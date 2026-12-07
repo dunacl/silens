@@ -3,7 +3,7 @@ import Preferences
 import TapEngine
 import SwiftUI
 
-/// Settings window (PLAN F6). Changes apply immediately; there is no Save button.
+/// Settings window (spec F6). Changes apply immediately; there is no Save button.
 struct SettingsView: View {
     let model: AppModel
 
@@ -26,7 +26,7 @@ struct SettingsView: View {
     }
 }
 
-/// One settings tab: cards (`.silensSurface()`) on a window background that follows the style (PLAN F7),
+/// One settings tab: cards (`.silensSurface()`) on a window background that follows the style (spec F7),
 /// so the Settings window changes with Liquid Glass / Classic like the menu does.
 struct SettingsPage<Content: View>: View {
     @Environment(\.silensStyle) private var style

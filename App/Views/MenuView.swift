@@ -33,7 +33,7 @@ struct MenuView: View {
             Spacer()
             Button {
                 openSettings()
-                NSApplication.shared.activate()   // menu-bar-only apps don't come forward on their own (PLAN F6)
+                NSApplication.shared.activate()   // menu-bar-only apps don't come forward on their own (spec F6)
             } label: {
                 Image(systemName: "gearshape")
             }

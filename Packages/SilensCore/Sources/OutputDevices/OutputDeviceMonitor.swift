@@ -3,7 +3,7 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 
-/// Watches output devices, the default output and its main volume (PLAN F3). Hot-plug aware.
+/// Watches output devices, the default output and its main volume (spec F3). Hot-plug aware.
 public actor OutputDeviceMonitor {
     public enum Failure: Error, Sendable, Equatable {
         case deviceNotAvailable

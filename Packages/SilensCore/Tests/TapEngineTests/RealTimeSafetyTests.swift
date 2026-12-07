@@ -45,7 +45,7 @@ extension LiveCoreAudio {
             #expect(count >= 10)
         }
 
-        /// PLAN Phase 3: "no allocations on the IO thread". Plays near-silence through afplay at 50 % (full path:
+        /// Phase 3: "no allocations on the IO thread". Plays near-silence through afplay at 50 % (full path:
         /// IOProc block → C kernel) for 2 s while counting allocations on Core Audio IO threads.
         @Test(.enabled(if: liveTapsEnabled, "set SILENS_LIVE_TAP_TESTS=1"), .timeLimit(.minutes(1)))
         func ioThreadDoesNotAllocateWhileTapping() async throws {

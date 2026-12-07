@@ -128,7 +128,7 @@ extension LiveCoreAudio {
             await engine.shutdown()
         }
 
-        /// PLAN F2 known limitation: an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
+        /// spec F2 known limitation: an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
         @Test(.timeLimit(.minutes(1)))
         func relaunchGap() async throws {
             let engine = TapEngine(permissionGranted: true)

@@ -1,5 +1,5 @@
 // swift-tools-version: 6.0
-// Phase 0 throwaway spikes. Not shipped. See ../PLAN.md §7.
+// Phase 0 throwaway spikes. Not shipped. Results: FINDINGS.md.
 import PackageDescription
 
 let package = Package(

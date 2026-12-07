@@ -1,7 +1,7 @@
 import Foundation
 import ProcessMonitor
 
-/// What the user set for one app (PLAN F2).
+/// What the user set for one app (spec F2).
 public struct AppVolume: Codable, Sendable, Equatable {
     public static let gainRange: ClosedRange<Float> = 0...2
     public static let unity = AppVolume()
@@ -109,7 +109,7 @@ public enum TapState: Sendable, Equatable {
     case failed(String)
 }
 
-/// Whether "System Audio Recording Only" is granted. It can't be queried (PLAN §4): it's inferred from tap input.
+/// Whether "System Audio Recording Only" is granted. It can't be queried (docs/security-and-privacy.md): it's inferred from tap input.
 public enum CapturePermission: Sendable, Equatable {
     /// No evidence yet (nothing tapped while playing).
     case unknown

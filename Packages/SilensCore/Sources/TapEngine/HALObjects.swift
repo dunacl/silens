@@ -33,7 +33,7 @@ final class ProcessTap {
     private(set) var processes: [AudioObjectID]
     private(set) var mute: CATapMuteBehavior
     /// Bundle IDs of the tapped processes (macOS 26+): with process restore on, a relaunched app rejoins the tap
-    /// by itself — no loud gap while Silens notices it (PLAN F2 known limitation).
+    /// by itself — no loud gap while Silens notices it (spec F2 known limitation).
     private(set) var bundleIDs: Set<String>
 
     /// - Parameter mute: `.unmuted` (handoff start), `.mutedWhenTapped` (with an aggregate reading the tap: if Silens
@@ -211,7 +211,7 @@ final class TapAggregate {
 
 enum DeviceLookup {
     /// The output device an app plays to: the first output device its processes use (not one of ours),
-    /// else the system default. PLAN: each app's aggregate uses the device that app plays to (spike 11).
+    /// else the system default. Design: each app's aggregate uses the device that app plays to (spike 11).
     static func outputDevice(for processes: [AudioObjectID]) -> AudioObject? {
         for p in processes {
             guard let devices = try? AudioObject(id: p).readArray(.output(kAudioProcessPropertyDevices), of: AudioObjectID.self)

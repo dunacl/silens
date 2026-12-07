@@ -4,11 +4,16 @@ build/
 DerivedData/
 *.xcarchive
 
-# Xcode user state
+# Xcode / SwiftPM user state and results
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
+.swiftpm/
+*.xcresult
+*.profraw
+*.profdata
 
+# Private roadmap (public docs live in docs/)
 PLAN.md
 
 # Spikes: generated

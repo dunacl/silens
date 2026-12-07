@@ -3,7 +3,7 @@ import CoreAudio
 import Darwin
 import Foundation
 
-/// Watches Core Audio process objects and publishes the grouped app list (PLAN F1).
+/// Watches Core Audio process objects and publishes the grouped app list (spec F1).
 ///
 /// Change sources:
 /// - the system's process-object list (listener; fires when a process first uses audio or exits);

@@ -28,7 +28,7 @@ private func writeQuietWAV() throws -> URL {
 
 @Suite("Live ProcessMonitor", .enabled(if: hasOutputDevice, "needs an output device"), .serialized)
 struct LiveMonitorTests {
-    /// PLAN Phase 2 acceptance: "starting/stopping audio in any app updates the list within 250 ms".
+    /// Phase 2 acceptance: "starting/stopping audio in any app updates the list within 250 ms".
     /// Measured from the moment Core Audio first reports the process as running output (5 ms polling)
     /// to the moment the monitor publishes it.
     @Test(.timeLimit(.minutes(1)))

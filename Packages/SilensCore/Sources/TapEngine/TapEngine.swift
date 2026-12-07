@@ -4,7 +4,7 @@ import Dispatch
 import Foundation
 import ProcessMonitor
 
-/// Applies per-app volume by tapping apps (PLAN F2, §3 TapEngine).
+/// Applies per-app volume by tapping apps (spec F2; docs/audio-engine.md).
 ///
 /// Reconciles *desired* (the apps that exist × the user's `VolumeBook`) with *actual* (sessions).
 /// Runs on its own serial dispatch queue (custom executor): Core Audio creation calls block — a cold aggregate start

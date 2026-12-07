@@ -5,7 +5,7 @@ import SilensDSP
 
 /// One adjusted app: its tap, maybe an aggregate, and the DSP state. Confined to the engine's queue.
 ///
-/// Phases and transitions (PLAN F2):
+/// Phases and transitions (spec F2):
 ///
 ///     (none) ──mute──▶ muteOnly ◀──fade done── muting ◀──mute── active
 ///        │                │  ▲                                  ▲  │
