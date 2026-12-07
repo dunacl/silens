@@ -1,7 +1,11 @@
 import AudioHAL
 import CoreAudio
 import Foundation
+import OSLog
 import SilensDSP
+
+/// `log stream --predicate 'subsystem == "cl.hint.Silens"'` — what the soak test summarises.
+let engineLog = Logger(subsystem: "cl.hint.Silens", category: "TapEngine")
 
 /// A failed Core Audio create/start call.
 public struct TapError: Error, Sendable, Equatable, CustomStringConvertible {
@@ -123,6 +127,8 @@ final class TapAggregate {
     let outputDeviceID: AudioObjectID
     let sampleRate: Double
     private var ioProc: AudioDeviceIOProcID?
+    private var overloadListener: AudioObjectPropertyListenerBlock?
+    private static let listenerQueue = DispatchQueue(label: "cl.hint.Silens.TapEngine.overloads", qos: .utility)
 
     /// Creates, configures and starts. The first start in a session can block on the permission prompt.
     init(output: AudioObject, tap: ProcessTap, dsp: DSPHandle) throws(TapError) {
@@ -168,6 +174,16 @@ final class TapAggregate {
             }, "AudioDeviceCreateIOProcIDWithBlock")
             ioProc = procID
             try check(AudioDeviceStart(aggregateID, procID), "AudioDeviceStart")
+            // Overloads = the IO thread missed a deadline (an audible glitch). Logged for the soak test.
+            let deviceName = (try? output.name()) ?? "?"
+            let listener: AudioObjectPropertyListenerBlock = { _, _ in
+                engineLog.error("IO overload on aggregate \(aggregateID, privacy: .public) (\(deviceName, privacy: .public))")
+            }
+            var address = PropertyAddress.global(kAudioDeviceProcessorOverload).raw
+            if AudioObjectAddPropertyListenerBlock(aggregateID, &address, Self.listenerQueue, listener) == noErr {
+                overloadListener = listener
+            }
+            engineLog.info("aggregate \(aggregateID, privacy: .public) started on \(deviceName, privacy: .public) at \(self.sampleRate, privacy: .public) Hz")
         } catch let error as TapError {
             destroy()
             throw error
@@ -179,6 +195,11 @@ final class TapAggregate {
 
     /// Stops and destroys the IOProc **before** the aggregate (and before the DSP state is freed).
     func destroy() {
+        if let overloadListener {
+            var address = PropertyAddress.global(kAudioDeviceProcessorOverload).raw
+            AudioObjectRemovePropertyListenerBlock(id, &address, Self.listenerQueue, overloadListener)
+            self.overloadListener = nil
+        }
         if let ioProc {
             AudioDeviceStop(id, ioProc)
             AudioDeviceDestroyIOProcID(id, ioProc)

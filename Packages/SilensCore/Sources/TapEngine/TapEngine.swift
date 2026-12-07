@@ -125,6 +125,7 @@ public actor TapEngine {
     }
 
     private func fail(_ id: AppIdentity, _ error: TapError, now: ContinuousClock.Instant) {
+        engineLog.error("\(id.description, privacy: .public): \(error.description, privacy: .public)")
         sessions[id] = nil
         failures[id] = (error.description, now)
     }
@@ -210,6 +211,7 @@ public actor TapEngine {
             let wanted = DeviceLookup.outputDevice(for: session.processes)?.id
             let alive = (try? AudioObject.system.devices().contains { $0.id == current }) ?? false
             guard wanted != current || !alive else { continue }
+            engineLog.notice("\(id.description, privacy: .public): output device changed, rebuilding")
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
         updateRateWatchers()
@@ -240,6 +242,7 @@ public actor TapEngine {
         let now = ContinuousClock.now
         guard let rate = try? AudioObject(id: device).nominalSampleRate() else { return }
         for (id, session) in sessions where session.outputDeviceID == device && session.sampleRate != rate {
+            engineLog.notice("\(id.description, privacy: .public): sample rate → \(rate, privacy: .public) Hz, rebuilding")
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
         publish()
@@ -258,6 +261,15 @@ public actor TapEngine {
     private func publish() {
         let s = makeStatus()
         guard s != lastPublished else { return }
+        for (id, state) in s.states where lastPublished?.states[id] != state {
+            engineLog.info("\(id.description, privacy: .public) → \(String(describing: state), privacy: .public)")
+        }
+        for id in (lastPublished?.states.keys).map(Set.init) ?? [] where s.states[id] == nil {
+            engineLog.info("\(id.description, privacy: .public) → untapped")
+        }
+        if s.permission != lastPublished?.permission {
+            engineLog.notice("capture permission: \(String(describing: s.permission), privacy: .public)")
+        }
         lastPublished = s
         continuation.yield(s)
     }
