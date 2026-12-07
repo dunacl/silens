@@ -268,6 +268,7 @@ do {
     case "devices": try runDevices()
     case "tap": try runTap()
     case "probe": try runProbe()
+    case "mutetest": try runMuteTest(target: CommandLine.arguments.dropFirst(2).first ?? "")
     default: print(usage)
     }
 } catch {

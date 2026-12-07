@@ -11,6 +11,7 @@
 		5E1E0000000000000000A002 /* ProcessMonitor in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C003 /* ProcessMonitor */; };
 		5E1E0000000000000000A003 /* OutputDevices in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C004 /* OutputDevices */; };
 		5E1E0000000000000000A004 /* Preferences in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C005 /* Preferences */; };
+		5E1E0000000000000000A005 /* TapEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1E0000000000000000C006 /* TapEngine */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +49,7 @@
 				5E1E0000000000000000A002 /* ProcessMonitor in Frameworks */,
 				5E1E0000000000000000A003 /* OutputDevices in Frameworks */,
 				5E1E0000000000000000A004 /* Preferences in Frameworks */,
+				5E1E0000000000000000A005 /* TapEngine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -94,6 +96,7 @@
 				5E1E0000000000000000C003 /* ProcessMonitor */,
 				5E1E0000000000000000C004 /* OutputDevices */,
 				5E1E0000000000000000C005 /* Preferences */,
+				5E1E0000000000000000C006 /* TapEngine */,
 			);
 			productName = Silens;
 			productReference = 5E1E0000000000000000B001 /* Silens.app */;
@@ -299,6 +302,10 @@
 		5E1E0000000000000000C005 /* Preferences */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Preferences;
+		};
+		5E1E0000000000000000C006 /* TapEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TapEngine;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

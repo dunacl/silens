@@ -1,5 +1,6 @@
 import AppKit
 import Preferences
+import TapEngine
 import SwiftUI
 
 /// Settings window (PLAN F6). Changes apply immediately; there is no Save button.
@@ -10,9 +11,11 @@ struct SettingsView: View {
         TabView {
             GeneralSettingsView(preferences: model.preferences)
                 .tabItem { Label("General", systemImage: "gearshape") }
+            AppsSettingsView(model: model)
+                .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
             AppearanceSettingsView(preferences: model.preferences)
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
-            PermissionsSettingsView()
+            PermissionsSettingsView(permission: model.engineStatus.permission)
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
             AboutSettingsView(usesPreciseGrouping: model.usesPreciseGrouping)
                 .tabItem { Label("About", systemImage: "info.circle") }
@@ -142,26 +145,34 @@ struct AppearanceSettingsView: View {
 }
 
 struct PermissionsSettingsView: View {
+    let permission: CapturePermission
+
     var body: some View {
         SettingsPage {
             VStack(spacing: 10) {
                 SettingsRow(title: "System audio recording") {
-                    Text("Not requested yet")
-                        .foregroundStyle(.secondary)
+                    switch permission {
+                    case .granted:
+                        Label("Allowed", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    case .likelyDenied:
+                        Label("Probably not allowed", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    case .unknown:
+                        Text("Not known yet")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Divider()
                 HStack {
                     Spacer()
-                    Button("Open Privacy & Security Settings…") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
+                    Button("Open Privacy & Security Settings…") { PrivacySettings.open() }
                     .silensButtonStyle()
                 }
             }
             .silensSurface()
             SettingsNote("Silens asks for “System Audio Recording Only” permission the first time you change an app's volume. Audio is processed live on your Mac and is never recorded or sent anywhere.")
+            SettingsNote("macOS doesn't let apps check this permission, so Silens infers it: it is known once an adjusted app plays sound.")
         }
     }
 }

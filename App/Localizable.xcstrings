@@ -1,26 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@, played recently": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, se reprodujo hace poco"
-          }
-        }
-      }
-    },
-    "%@, playing": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, reproduciendo"
-          }
-        }
-      }
-    },
     "%lld minutes": {
       "localizations": {
         "en": {
@@ -67,6 +47,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acerca de"
+          }
+        }
+      }
+    },
+    "Allow Silens under System Audio Recording Only in Privacy & Security. Until then, apps play at their normal volume.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite a Silens en “Sólo grabación de audio del sistema”, en Privacidad y seguridad. Mientras tanto, las apps suenan a su volumen normal."
+          }
+        }
+      }
+    },
+    "Allowed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido"
           }
         }
       }
@@ -121,12 +121,42 @@
         }
       }
     },
+    "Balance of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance de %@"
+          }
+        }
+      }
+    },
     "Classic": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Clásico"
+          }
+        }
+      }
+    },
+    "Couldn't change this app's volume.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cambiar el volumen de esta app."
+          }
+        }
+      }
+    },
+    "Couldn't change this app's volume. Retrying… (%@)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cambiar el volumen de esta app. Reintentando… (%@)"
           }
         }
       }
@@ -161,12 +191,42 @@
         }
       }
     },
+    "Hide options for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar opciones de %@"
+          }
+        }
+      }
+    },
     "Keep them listed for": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mantenerlas en la lista durante"
+          }
+        }
+      }
+    },
+    "L": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I"
+          }
+        }
+      }
+    },
+    "Left %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izquierda %@"
           }
         }
       }
@@ -201,12 +261,42 @@
         }
       }
     },
+    "Mute %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar %@"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciada"
+          }
+        }
+      }
+    },
     "No apps are playing audio.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ninguna app está reproduciendo audio."
+          }
+        }
+      }
+    },
+    "No apps have custom volume yet. Change an app's volume from the menu bar.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna app tiene un volumen personalizado todavía. Cambia el volumen de una app desde la barra de menús."
           }
         }
       }
@@ -221,12 +311,12 @@
         }
       }
     },
-    "Not requested yet": {
+    "Not known yet": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no solicitado"
+            "value": "Aún no se sabe"
           }
         }
       }
@@ -291,12 +381,32 @@
         }
       }
     },
+    "Probably not allowed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probablemente no permitido"
+          }
+        }
+      }
+    },
     "Quit Silens": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Salir de Silens"
+          }
+        }
+      }
+    },
+    "R": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D"
           }
         }
       }
@@ -321,12 +431,92 @@
         }
       }
     },
+    "Reset": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer"
+          }
+        }
+      }
+    },
+    "Reset %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer %@"
+          }
+        }
+      }
+    },
+    "Reset All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer todo"
+          }
+        }
+      }
+    },
+    "Reset All…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restablecer todo…"
+          }
+        }
+      }
+    },
+    "Reset all apps to 100 %?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Restablecer todas las apps al 100 %?"
+          }
+        }
+      }
+    },
+    "Right %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Derecha %@"
+          }
+        }
+      }
+    },
+    "Settings are remembered per app and applied again whenever the app plays.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ajustes se recuerdan por app y se vuelven a aplicar cada vez que la app suena."
+          }
+        }
+      }
+    },
     "Settings…": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ajustes…"
+          }
+        }
+      }
+    },
+    "Show options for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar opciones de %@"
           }
         }
       }
@@ -350,6 +540,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Silens pide el permiso “Sólo grabación de audio del sistema” la primera vez que cambias el volumen de una app. El audio se procesa en vivo en tu Mac y nunca se graba ni se envía a ningún lugar."
+          }
+        }
+      }
+    },
+    "Silens can't hear apps yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silens aún no puede oír las apps"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando…"
           }
         }
       }
@@ -384,6 +594,16 @@
         }
       }
     },
+    "Takes effect when the app plays sound.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica cuando la app reproduce sonido."
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "es": {
@@ -404,6 +624,16 @@
         }
       }
     },
+    "Unmute %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar sonido de %@"
+          }
+        }
+      }
+    },
     "Version %@ (%@)": {
       "localizations": {
         "en": {
@@ -416,6 +646,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Versión %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Volume of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volumen de %@"
+          }
+        }
+      }
+    },
+    "macOS doesn't let apps check this permission, so Silens infers it: it is known once an adjusted app plays sound.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS no permite a las apps consultar este permiso, así que Silens lo deduce: se sabe en cuanto una app ajustada reproduce sonido."
           }
         }
       }

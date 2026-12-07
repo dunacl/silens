@@ -13,16 +13,22 @@ let package = Package(
         .library(name: "ProcessMonitor", targets: ["ProcessMonitor"]),
         .library(name: "OutputDevices", targets: ["OutputDevices"]),
         .library(name: "Preferences", targets: ["Preferences"]),
+        .library(name: "TapEngine", targets: ["TapEngine"]),
     ],
     targets: [
         .target(name: "AudioHAL", swiftSettings: strict),
         .target(name: "ProcessMonitor", dependencies: ["AudioHAL"], swiftSettings: strict),
         .target(name: "OutputDevices", dependencies: ["AudioHAL"], swiftSettings: strict),
         .target(name: "Preferences", swiftSettings: strict),
+        // Real-time render kernel in C: allocation-, lock- and ARC-free by construction (PLAN §3).
+        .target(name: "SilensDSP", cSettings: [.unsafeFlags(["-Werror", "-Wall", "-Wextra", "-O3"])]),
+        .target(name: "TapEngine", dependencies: ["AudioHAL", "ProcessMonitor", "SilensDSP"], swiftSettings: strict),
 
         .testTarget(name: "AudioHALTests", dependencies: ["AudioHAL"], swiftSettings: strict),
         .testTarget(name: "ProcessMonitorTests", dependencies: ["ProcessMonitor"], swiftSettings: strict),
         .testTarget(name: "OutputDevicesTests", dependencies: ["OutputDevices"], swiftSettings: strict),
         .testTarget(name: "PreferencesTests", dependencies: ["Preferences"], swiftSettings: strict),
+        .testTarget(name: "SilensDSPTests", dependencies: ["SilensDSP"], swiftSettings: strict),
+        .testTarget(name: "TapEngineTests", dependencies: ["TapEngine"], swiftSettings: strict),
     ]
 )

@@ -12,7 +12,7 @@ struct MenuView: View {
         SilensPanel {
             VStack(alignment: .leading, spacing: 10) {
                 header
-                AppsSection(apps: model.visibleApps)
+                AppsSection(model: model)
                 OutputSection(model: model)
                 if let error = model.lastError {
                     Text(error)

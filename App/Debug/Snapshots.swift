@@ -24,7 +24,9 @@ enum Snapshots {
                            theme: theme, to: dir.appendingPathComponent("settings-general-classic-\(theme.rawValue).png"))
                 renderView(AppearanceSettingsView(preferences: model.preferences).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-appearance-classic-\(theme.rawValue).png"))
-                renderView(PermissionsSettingsView().environment(\.silensStyle, .classic).frame(width: 480),
+                renderView(AppsSettingsView(model: model).environment(\.silensStyle, .classic).frame(width: 480),
+                           theme: theme, to: dir.appendingPathComponent("settings-apps-classic-\(theme.rawValue).png"))
+                renderView(PermissionsSettingsView(permission: .granted).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-permissions-classic-\(theme.rawValue).png"))
             }
             // Live propagation: one hosted view, flip the stored preference, snapshot after each change.

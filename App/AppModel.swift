@@ -4,6 +4,7 @@ import Observation
 import OutputDevices
 import Preferences
 import ProcessMonitor
+import TapEngine
 
 /// App state for the UI. Owns the monitors and turns their streams into observable state.
 @MainActor
@@ -16,6 +17,10 @@ final class AppModel {
     private(set) var lastError: String?
     /// Ticks so "recently active" rows expire while the menu is open.
     private(set) var now = Date()
+    /// Per-app volume (F2), persisted.
+    private(set) var volumes: VolumeBook
+    /// What the tap engine is doing per app, and the inferred capture permission.
+    private(set) var engineStatus = EngineStatus()
 
     @ObservationIgnored private let processMonitor: ProcessMonitor
     @ObservationIgnored private let defaults: UserDefaults
@@ -24,8 +29,19 @@ final class AppModel {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var volumeTask: Task<Void, Never>?
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private let tapEngine: TapEngine
+    /// One ordered channel into the engine: rapid slider moves must not overtake each other.
+    @ObservationIgnored private let engineInput: AsyncStream<EngineInput>.Continuation
+    @ObservationIgnored private let engineInputs: AsyncStream<EngineInput>
+
+    private struct EngineInput: Sendable {
+        var apps: [AudioApp]
+        var volumes: VolumeBook
+    }
 
     static let historyKey = "playHistory"
+    static let volumesKey = "appVolumes"
+    static let permissionKey = "capturePermissionGranted"
 
     init(preferences: PreferencesStore = PreferencesStore(), defaults: UserDefaults = .standard) {
         self.preferences = preferences
@@ -36,12 +52,42 @@ final class AppModel {
             .pruned(now: Date()) ?? PlayHistory()
         savedHistory = restored
         processMonitor = ProcessMonitor(history: restored)
+        volumes = defaults.data(forKey: Self.volumesKey)
+            .flatMap { try? JSONDecoder().decode(VolumeBook.self, from: $0) } ?? VolumeBook()
+        tapEngine = TapEngine(permissionGranted: defaults.bool(forKey: Self.permissionKey))
+        (engineInputs, engineInput) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         start()
     }
 
-    /// Apps shown in the menu: playing now, or recently (if enabled in Settings).
+    /// Apps shown in the menu: playing now, recently (if enabled in Settings), or adjusted by the user.
     var visibleApps: [AudioApp] {
-        apps.filter { $0.isVisible(now: now, recentWindow: preferences.value.recentWindow) }
+        apps.filter {
+            $0.isVisible(now: now, recentWindow: preferences.value.recentWindow) || volumes.entries[$0.id] != nil
+        }
+    }
+
+    func volume(for id: AppIdentity) -> AppVolume { volumes[id] }
+
+    func tapState(for id: AppIdentity) -> TapState? { engineStatus.states[id] }
+
+    func setVolume(_ volume: AppVolume, for id: AppIdentity) {
+        volumes[id] = volume
+        volumesChanged()
+    }
+
+    func resetVolume(for id: AppIdentity) {
+        volumes.reset(id)
+        volumesChanged()
+    }
+
+    func resetAllVolumes() {
+        volumes.resetAll()
+        volumesChanged()
+    }
+
+    private func volumesChanged() {
+        if let data = try? JSONEncoder().encode(volumes) { defaults.set(data, forKey: Self.volumesKey) }
+        engineInput.yield(EngineInput(apps: apps, volumes: volumes))
     }
 
     var usesPreciseGrouping: Bool { processMonitor.usesResponsibilitySPI }
@@ -81,12 +127,26 @@ final class AppModel {
         })
         tasks.append(Task { [weak self, processMonitor] in
             for await apps in processMonitor.updates {
-                self?.apps = apps
-                await self?.saveHistory(processMonitor.playHistory)
+                guard let self else { return }
+                self.apps = apps
+                self.engineInput.yield(EngineInput(apps: apps, volumes: self.volumes))
+                await self.saveHistory(processMonitor.playHistory)
             }
         })
         tasks.append(Task { [deviceMonitor] in
             await deviceMonitor.start()
+        })
+        tasks.append(Task { [tapEngine, engineInputs] in
+            for await input in engineInputs {
+                await tapEngine.apply(apps: input.apps, volumes: input.volumes)
+            }
+        })
+        tasks.append(Task { [weak self, tapEngine] in
+            for await status in tapEngine.status {
+                guard let self else { return }
+                self.engineStatus = status
+                if status.permission == .granted { self.defaults.set(true, forKey: Self.permissionKey) }
+            }
         })
         tasks.append(Task { [weak self, deviceMonitor] in
             for await snapshot in deviceMonitor.updates { self?.devices = snapshot }
