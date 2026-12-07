@@ -1,5 +1,6 @@
 #include "AllocProbe.h"
 #include <dlfcn.h>
+#include <execinfo.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -16,12 +17,21 @@ static size_t prefixLength;
 static malloc_logger_t **slot;
 static malloc_logger_t *previous;
 
-static void hook(uint32_t type, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t result, uint32_t skip) {
+#define MAX_STACKS 512
+#define MAX_FRAMES 24
+static void *stacks[MAX_STACKS][MAX_FRAMES];
+static int stackDepth[MAX_STACKS];
+static _Atomic int stackCount;
+
+static void alloc_probe_hook(uint32_t type, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t result, uint32_t skip) {
     (void)a1; (void)a2; (void)a3; (void)result; (void)skip;
     if (!(type & LOGGER_ALLOC)) return;
     char name[64];
     if (pthread_getname_np(pthread_self(), name, sizeof name) != 0) return;
-    if (strncmp(name, prefix, prefixLength) == 0) atomic_fetch_add_explicit(&count, 1, memory_order_relaxed);
+    if (strncmp(name, prefix, prefixLength) != 0) return;
+    atomic_fetch_add_explicit(&count, 1, memory_order_relaxed);
+    int slotIndex = atomic_fetch_add_explicit(&stackCount, 1, memory_order_relaxed);
+    if (slotIndex < MAX_STACKS) stackDepth[slotIndex] = backtrace(stacks[slotIndex], MAX_FRAMES);   // no allocation
 }
 
 bool alloc_probe_start(const char *threadNamePrefix) {
@@ -30,12 +40,25 @@ bool alloc_probe_start(const char *threadNamePrefix) {
     strlcpy(prefix, threadNamePrefix, sizeof prefix);
     prefixLength = strlen(prefix);
     atomic_store(&count, 0);
+    atomic_store(&stackCount, 0);
     previous = *slot;
-    *slot = hook;
+    *slot = alloc_probe_hook;
     return true;
 }
 
 int64_t alloc_probe_stop(void) {
     if (slot) *slot = previous;
     return atomic_load(&count);
+}
+
+int alloc_probe_stack_count(void) {
+    int n = atomic_load(&stackCount);
+    return n < MAX_STACKS ? n : MAX_STACKS;
+}
+
+int alloc_probe_stack(int index, void **frames, int maxFrames) {
+    if (index < 0 || index >= alloc_probe_stack_count()) return 0;
+    int n = stackDepth[index] < maxFrames ? stackDepth[index] : maxFrames;
+    for (int i = 0; i < n; i++) frames[i] = stacks[index][i];
+    return n;
 }

@@ -30,131 +30,133 @@ private func writeQuietWAV(seconds: Int = 20) throws -> URL {
     return url
 }
 
-@Suite("Live TapEngine", .enabled(if: liveTapsEnabled, "set SILENS_LIVE_TAP_TESTS=1 (needs audio + permission)"), .serialized)
-struct LiveTapTests {
-    final class Player {
-        let process = Process()
-        let wav: URL
-        init() throws {
-            wav = try writeQuietWAV()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
-            process.arguments = [wav.path]
-            try process.run()
-        }
-        deinit {
-            if process.isRunning { process.terminate() }
-            try? FileManager.default.removeItem(at: wav)
-        }
-    }
-
-    /// Waits until afplay has a running-output process object, and describes it as an app row.
-    private func app(for pid: pid_t) async throws -> AudioApp {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline {
-            let objects = (try? AudioObject.system.processObjects()) ?? []
-            if let o = objects.first(where: { (try? $0.pid()) == pid && (try? $0.isRunningOutput()) == true }) {
-                return AudioApp(id: .path("/usr/bin/afplay"), name: "afplay", kind: .process, pid: pid, bundlePath: nil,
-                                processObjects: [o.id], isPlaying: true)
+extension LiveCoreAudio {
+    @Suite("Live TapEngine", .enabled(if: liveTapsEnabled, "set SILENS_LIVE_TAP_TESTS=1 (needs audio + permission)"), .serialized)
+    struct LiveTapTests {
+        final class Player {
+            let process = Process()
+            let wav: URL
+            init() throws {
+                wav = try writeQuietWAV()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+                process.arguments = [wav.path]
+                try process.run()
             }
-            try await Task.sleep(for: .milliseconds(20))
+            deinit {
+                if process.isRunning { process.terminate() }
+                try? FileManager.default.removeItem(at: wav)
+            }
         }
-        throw CancellationError()
-    }
 
-    private func waitFor(_ engine: TapEngine, _ id: AppIdentity, timeout: Duration = .seconds(8),
-                         _ predicate: (TapState?) -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while ContinuousClock.now < deadline {
-            if predicate(await engine.currentStatus.states[id]) { return true }
-            try? await Task.sleep(for: .milliseconds(20))
+        /// Waits until afplay has a running-output process object, and describes it as an app row.
+        private func app(for pid: pid_t) async throws -> AudioApp {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while ContinuousClock.now < deadline {
+                let objects = (try? AudioObject.system.processObjects()) ?? []
+                if let o = objects.first(where: { (try? $0.pid()) == pid && (try? $0.isRunningOutput()) == true }) {
+                    return AudioApp(id: .path("/usr/bin/afplay"), name: "afplay", kind: .process, pid: pid, bundlePath: nil,
+                                    processObjects: [o.id], isPlaying: true)
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            throw CancellationError()
         }
-        return false
-    }
 
-    @Test(.timeLimit(.minutes(1)))
-    func fullLifecycle() async throws {
-        let player = try Player()
-        let app = try await app(for: player.process.processIdentifier)
-        let engine = TapEngine()
-        var book = VolumeBook()
+        private func waitFor(_ engine: TapEngine, _ id: AppIdentity, timeout: Duration = .seconds(8),
+                             _ predicate: (TapState?) -> Bool) async -> Bool {
+            let deadline = ContinuousClock.now + timeout
+            while ContinuousClock.now < deadline {
+                if predicate(await engine.currentStatus.states[id]) { return true }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return false
+        }
 
-        // Handoff → active once the tap delivers audio (this also proves permission).
-        book[app.id] = AppVolume(gain: 0.5)
-        let t0 = ContinuousClock.now
-        await engine.apply(apps: [app], volumes: book)
-        let becameActive = await waitFor(engine, app.id) { $0 == .active }
-        let stateAfterHandoff = await engine.currentStatus.states[app.id]
-        #expect(becameActive, "never became active: \(String(describing: stateAfterHandoff))")
-        print("handoff → active after \(ContinuousClock.now - t0)")
-        #expect(await engine.currentStatus.permission == .granted)
-
-        // Mute: fade, then the aggregate is dropped and only the muted tap stays.
-        book[app.id].muted = true
-        await engine.apply(apps: [app], volumes: book)
-        #expect(await waitFor(engine, app.id) { $0 == .muted })
-
-        // Unmute to a gain: the muted tap is reused inside a new aggregate.
-        book[app.id].muted = false
-        book[app.id].gain = 1.5
-        await engine.apply(apps: [app], volumes: book)
-        #expect(await waitFor(engine, app.id) { $0 == .active })
-
-        // Back to 100 %: release with a fade, then no session at all.
-        book.reset(app.id)
-        await engine.apply(apps: [app], volumes: book)
-        #expect(await waitFor(engine, app.id) { $0 == nil })
-
-        await engine.shutdown()
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func muteOnlyNeedsNoAggregateAndEndsWithTheApp() async throws {
-        let player = try Player()
-        let app = try await app(for: player.process.processIdentifier)
-        let engine = TapEngine()
-        var book = VolumeBook()
-        book[app.id] = AppVolume(muted: true)
-        await engine.apply(apps: [app], volumes: book)
-        #expect(await engine.currentStatus.states[app.id] == .muted)
-        // Priming: the aggregate must run (IOProc called back) before it's dropped — then the muted tap holds alone.
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(await engine.hasAggregate(app.id) == false)
-
-        // The app quits → its row disappears → the session goes away.
-        player.process.terminate()
-        await engine.apply(apps: [], volumes: book)
-        #expect(await engine.currentStatus.states[app.id] == nil)
-        await engine.shutdown()
-    }
-
-    /// PLAN F2 known limitation: an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
-    @Test(.timeLimit(.minutes(1)))
-    func relaunchGap() async throws {
-        let engine = TapEngine(permissionGranted: true)
-        var book = VolumeBook()
-        book[.path("/usr/bin/afplay")] = AppVolume(gain: 0.5)
-        for round in 1...3 {
+        @Test(.timeLimit(.minutes(1)))
+        func fullLifecycle() async throws {
             let player = try Player()
-            let t0 = ContinuousClock.now
             let app = try await app(for: player.process.processIdentifier)
-            let seen = ContinuousClock.now - t0
+            let engine = TapEngine()
+            var book = VolumeBook()
+
+            // Handoff → active once the tap delivers audio (this also proves permission).
+            book[app.id] = AppVolume(gain: 0.5)
+            let t0 = ContinuousClock.now
             await engine.apply(apps: [app], volumes: book)
-            let created = ContinuousClock.now - t0
+            let becameActive = await waitFor(engine, app.id) { $0 == .active }
+            let stateAfterHandoff = await engine.currentStatus.states[app.id]
+            #expect(becameActive, "never became active: \(String(describing: stateAfterHandoff))")
+            print("handoff → active after \(ContinuousClock.now - t0)")
+            #expect(await engine.currentStatus.permission == .granted)
+
+            // Mute: fade, then the aggregate is dropped and only the muted tap stays.
+            book[app.id].muted = true
+            await engine.apply(apps: [app], volumes: book)
+            #expect(await waitFor(engine, app.id) { $0 == .muted })
+
+            // Unmute to a gain: the muted tap is reused inside a new aggregate.
+            book[app.id].muted = false
+            book[app.id].gain = 1.5
+            await engine.apply(apps: [app], volumes: book)
             #expect(await waitFor(engine, app.id) { $0 == .active })
-            let active = ContinuousClock.now - t0
-            print("relaunch \(round): running-output seen \(seen), tap+aggregate ready \(created), muted+replaying \(active)")
+
+            // Back to 100 %: release with a fade, then no session at all.
+            book.reset(app.id)
+            await engine.apply(apps: [app], volumes: book)
+            #expect(await waitFor(engine, app.id) { $0 == nil })
+
+            await engine.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func muteOnlyNeedsNoAggregateAndEndsWithTheApp() async throws {
+            let player = try Player()
+            let app = try await app(for: player.process.processIdentifier)
+            let engine = TapEngine()
+            var book = VolumeBook()
+            book[app.id] = AppVolume(muted: true)
+            await engine.apply(apps: [app], volumes: book)
+            #expect(await engine.currentStatus.states[app.id] == .muted)
+            // Priming: the aggregate must run (IOProc called back) before it's dropped — then the muted tap holds alone.
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(await engine.hasAggregate(app.id) == false)
+
+            // The app quits → its row disappears → the session goes away.
             player.process.terminate()
             await engine.apply(apps: [], volumes: book)
+            #expect(await engine.currentStatus.states[app.id] == nil)
+            await engine.shutdown()
         }
-        await engine.shutdown()
-    }
 
-    @Test func untouchedAppsAreNeverTapped() async throws {
-        let player = try Player()
-        let app = try await app(for: player.process.processIdentifier)
-        let engine = TapEngine()
-        await engine.apply(apps: [app], volumes: VolumeBook())
-        #expect(await engine.currentStatus.states.isEmpty)
-        await engine.shutdown()
+        /// PLAN F2 known limitation: an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
+        @Test(.timeLimit(.minutes(1)))
+        func relaunchGap() async throws {
+            let engine = TapEngine(permissionGranted: true)
+            var book = VolumeBook()
+            book[.path("/usr/bin/afplay")] = AppVolume(gain: 0.5)
+            for round in 1...3 {
+                let player = try Player()
+                let t0 = ContinuousClock.now
+                let app = try await app(for: player.process.processIdentifier)
+                let seen = ContinuousClock.now - t0
+                await engine.apply(apps: [app], volumes: book)
+                let created = ContinuousClock.now - t0
+                #expect(await waitFor(engine, app.id) { $0 == .active })
+                let active = ContinuousClock.now - t0
+                print("relaunch \(round): running-output seen \(seen), tap+aggregate ready \(created), muted+replaying \(active)")
+                player.process.terminate()
+                await engine.apply(apps: [], volumes: book)
+            }
+            await engine.shutdown()
+        }
+
+        @Test func untouchedAppsAreNeverTapped() async throws {
+            let player = try Player()
+            let app = try await app(for: player.process.processIdentifier)
+            let engine = TapEngine()
+            await engine.apply(apps: [app], volumes: VolumeBook())
+            #expect(await engine.currentStatus.states.isEmpty)
+            await engine.shutdown()
+        }
     }
 }

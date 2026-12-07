@@ -30,6 +30,6 @@ let package = Package(
         .testTarget(name: "PreferencesTests", dependencies: ["Preferences"], swiftSettings: strict),
         .testTarget(name: "SilensDSPTests", dependencies: ["SilensDSP"], swiftSettings: strict),
         .target(name: "AllocProbe", path: "Tests/AllocProbe"),   // test-only: IO-thread allocation counter
-        .testTarget(name: "TapEngineTests", dependencies: ["TapEngine", "AllocProbe"], swiftSettings: strict),
+        .testTarget(name: "TapEngineTests", dependencies: ["TapEngine", "AllocProbe", "SilensDSP"], swiftSettings: strict),
     ]
 )

@@ -3,6 +3,8 @@ import Darwin
 import Foundation
 import ProcessMonitor
 import AllocProbe
+import CoreAudio
+import SilensDSP
 import Testing
 @testable import TapEngine
 
@@ -25,64 +27,92 @@ private let liveTapsEnabled: Bool = {
     return dev != .unknown
 }()
 
-@Suite("Real-time safety", .serialized)
-struct RealTimeSafetyTests {
-    /// Positive control: the probe really sees allocations on a thread with the IO thread name.
-    @Test func probeDetectsAllocationsOnANamedThread() async {
-        let (_, count) = await withAllocationProbe {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                let t = Thread {
-                    pthread_setname_np("\(probedThreadPrefix).control")
-                    for _ in 0..<10 { _ = malloc(64).map { free($0) } }
-                    done.resume()
+extension LiveCoreAudio {
+    @Suite("Real-time safety", .serialized)
+    struct RealTimeSafetyTests {
+        /// Positive control: the probe really sees allocations on a thread with the IO thread name.
+        @Test func probeDetectsAllocationsOnANamedThread() async {
+            let (_, count) = await withAllocationProbe {
+                await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                    let t = Thread {
+                        pthread_setname_np("\(probedThreadPrefix).control")
+                        for _ in 0..<10 { _ = malloc(64).map { free($0) } }
+                        done.resume()
+                    }
+                    t.start()
                 }
-                t.start()
             }
+            #expect(count >= 10)
         }
-        #expect(count >= 10)
-    }
 
-    /// PLAN Phase 3: "no allocations on the IO thread". Plays near-silence through afplay at 50 % (full path:
-    /// IOProc block → C kernel) for 2 s while counting allocations on Core Audio IO threads.
-    @Test(.enabled(if: liveTapsEnabled, "set SILENS_LIVE_TAP_TESTS=1"), .timeLimit(.minutes(1)))
-    func ioThreadDoesNotAllocateWhileTapping() async throws {
-        let player = Process()
-        let wav = FileManager.default.temporaryDirectory.appendingPathComponent("silens-rt-\(UUID().uuidString).wav")
-        try QuietWAV.write(to: wav, seconds: 10)
-        defer { try? FileManager.default.removeItem(at: wav) }
-        player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
-        player.arguments = [wav.path]
-        try player.run()
-        defer { player.terminate() }
+        /// PLAN Phase 3: "no allocations on the IO thread". Plays near-silence through afplay at 50 % (full path:
+        /// IOProc block → C kernel) for 2 s while counting allocations on Core Audio IO threads.
+        @Test(.enabled(if: liveTapsEnabled, "set SILENS_LIVE_TAP_TESTS=1"), .timeLimit(.minutes(1)))
+        func ioThreadDoesNotAllocateWhileTapping() async throws {
+            let player = Process()
+            let wav = FileManager.default.temporaryDirectory.appendingPathComponent("silens-rt-\(UUID().uuidString).wav")
+            try QuietWAV.write(to: wav, seconds: 10)
+            defer { try? FileManager.default.removeItem(at: wav) }
+            player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+            player.arguments = [wav.path]
+            try player.run()
+            defer { player.terminate() }
 
-        var object: AudioObject?
-        for _ in 0..<250 where object == nil {
-            object = (try? AudioObject.system.processObjects())?.first {
-                (try? $0.pid()) == player.processIdentifier && (try? $0.isRunningOutput()) == true
+            var object: AudioObject?
+            for _ in 0..<250 where object == nil {
+                object = (try? AudioObject.system.processObjects())?.first {
+                    (try? $0.pid()) == player.processIdentifier && (try? $0.isRunningOutput()) == true
+                }
+                try await Task.sleep(for: .milliseconds(20))
             }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let app = AudioApp(id: .path("/usr/bin/afplay"), name: "afplay", kind: .process, pid: player.processIdentifier,
-                           bundlePath: nil, processObjects: [try #require(object).id], isPlaying: true)
-        let engine = TapEngine(permissionGranted: true)
-        var book = VolumeBook()
-        book[app.id] = AppVolume(gain: 0.5, pan: 0.3)
-        await engine.apply(apps: [app], volumes: book)
-        for _ in 0..<100 where await engine.currentStatus.states[app.id] != .active {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(await engine.currentStatus.states[app.id] == .active)
-
-        // Steady state only: setup/teardown happen on the engine queue, not the IO thread.
-        let (_, allocations) = await withAllocationProbe {
-            try? await Task.sleep(for: .seconds(2))
-            book[app.id].gain = 1.5   // parameter changes cross to the IO thread via atomics only
+            let app = AudioApp(id: .path("/usr/bin/afplay"), name: "afplay", kind: .process, pid: player.processIdentifier,
+                               bundlePath: nil, processObjects: [try #require(object).id], isPlaying: true)
+            let engine = TapEngine(permissionGranted: true)
+            var book = VolumeBook()
+            book[app.id] = AppVolume(gain: 0.5, pan: 0.3)
             await engine.apply(apps: [app], volumes: book)
-            try? await Task.sleep(for: .seconds(1))
+            for _ in 0..<100 where await engine.currentStatus.states[app.id] != .active {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(await engine.currentStatus.states[app.id] == .active)
+
+            // Steady state only: setup/teardown happen on the engine queue, not the IO thread.
+            let (_, allocations) = await withAllocationProbe {
+                try? await Task.sleep(for: .seconds(2))
+                book[app.id].gain = 1.5   // parameter changes cross to the IO thread via atomics only
+                await engine.apply(apps: [app], volumes: book)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            await engine.shutdown()
+            // Attribute each allocation: "ours" if any frame lies in the image that holds the C kernel and the
+            // Swift IOProc block (both linked into this test bundle). Core Audio's own IO loop allocates now and then
+            // while delivering property notifications between render calls (seen 2026-12-06:
+            // HALC_ProxyIOContext::IOWorkLoop → HALObject::PropertiesChanged) — Apple's, not ours.
+            var kernelInfo = Dl_info()
+            dladdr(unsafeBitCast(silens_dsp_render as @convention(c) (OpaquePointer, UnsafePointer<AudioBufferList>, UnsafeMutablePointer<AudioBufferList>) -> Void, to: UnsafeRawPointer.self), &kernelInfo)
+            let ourImage = kernelInfo.dli_fbase
+            let recorded = Int(alloc_probe_stack_count())
+            var ours: [String] = []
+            for i in 0..<recorded {
+                var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 24)
+                let n = alloc_probe_stack(Int32(i), &frames, 24)
+                var symbols: [String] = []
+                var inOurCode = false
+                for f in frames.prefix(Int(n)) {
+                    var info = Dl_info()
+                    guard let f, dladdr(f, &info) != 0 else { continue }
+                    let name = info.dli_sname.map { String(cString: $0) } ?? "?"
+                    if name.hasPrefix("alloc_probe") { continue }   // the probe's own frame (same image)
+                    if info.dli_fbase == ourImage { inOurCode = true }
+                    symbols.append(name)
+                }
+                if inOurCode { ours.append(symbols.prefix(10).joined(separator: " ← ")) }
+            }
+            print("IO-thread allocations in 3 s: \(allocations) total, \(ours.count) in Silens code, \(allocations - ours.count) in Core Audio's IO loop")
+            for stack in ours { print("  ours: \(stack)") }
+            #expect(recorded == allocations, "more allocations than recorded stacks: can't attribute them all")
+            #expect(ours.isEmpty)
         }
-        await engine.shutdown()
-        print("allocations on IO threads during 3 s of rendering: \(allocations)")
-        #expect(allocations == 0)
     }
 }
 
