@@ -21,9 +21,13 @@ Full documentation is in [`docs/`](docs/README.md):
 
 ## Build & test
 ```sh
-Scripts/test-core.sh                                                           # unit tests + coverage
-xcodebuild -project Silens.xcodeproj -scheme Silens -configuration Debug build # app
-Scripts/build-release.sh                                                       # release DMG
+make            # list every task
+make build      # Debug app → build/debug
+make run        # build and launch
+make test       # unit tests + coverage (as in CI)
+make test-live  # + live tap tests (needs audio output and the capture permission)
+make check      # tests, build, launch check — what CI runs
+make release    # release DMG → build/release
 ```
 Or open `Silens.xcodeproj` in Xcode and run the **Silens** scheme. Details: [docs/development.md](docs/development.md).
 
