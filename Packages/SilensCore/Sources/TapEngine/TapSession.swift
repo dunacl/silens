@@ -17,6 +17,10 @@ import SilensDSP
 /// switched to `mutedWhenTapped` while the replay fades in only once the tap has proven it receives audio
 /// (or, when permission is already known to be granted, after 0.3 s). Without permission the tap only sees
 /// digital silence — muting then would silence the app, so it never happens.
+///
+/// A remembered permission can be stale (revoked since). Until a tap has delivered audio in this run, an active
+/// session keeps checking: if the app plays but the tap stays digitally silent for `deniedAfter`, the session
+/// falls back to a handoff (tap unmuted: the app is heard again) and reports silent playback.
 final class TapSession {
     enum Phase: Equatable {
         case muteOnly
@@ -48,6 +52,8 @@ final class TapSession {
     private(set) var aggregate: TapAggregate?
     let dsp: DSPHandle
     var desired: AppVolume
+    /// Active but unverified: when the app started playing while the tap delivered only silence.
+    private var activeSilentSince: ContinuousClock.Instant?
 
     private init(identity: AppIdentity, tap: ProcessTap, phase: Phase, desired: AppVolume) {
         self.identity = identity
@@ -119,7 +125,8 @@ final class TapSession {
     // MARK: Transitions (all synchronous; timed steps are deadlines checked by `tick`)
 
     /// Applies a new desired setting. Returns false if the session should be dropped (back to untapped now).
-    func apply(_ volume: AppVolume, now: ContinuousClock.Instant) throws(TapError) -> Bool {
+    /// `permissionGranted`: whether muting an app is known to be safe (its tap will deliver real audio).
+    func apply(_ volume: AppVolume, permissionGranted: Bool, now: ContinuousClock.Instant) throws(TapError) -> Bool {
         desired = volume
         switch (phase, volume.mode) {
         case (.releasing, _):
@@ -133,19 +140,24 @@ final class TapSession {
             // Already inside a running aggregate: let it read the tap and fade the replay in.
             try tap.setMute(.mutedWhenTapped)
             setParameters(volume)
-            phase = .active
+            enterActive()
 
         case (.dormant, .untapped):
             return false
         case (.dormant, .muteOnly):
             phase = .muteOnly
-        case (.dormant, .full):
-            // Relaunched: the restored tap kept it silent; replay fades in.
+        case (.dormant, .full) where permissionGranted:
+            // Relaunched: the restored tap kept it silent; replay fades in. (If the permission turns out to be
+            // stale, the active-phase check falls back to a handoff.)
             silens_dsp_set_current_gain(dsp.pointer, 0)
             setParameters(volume)
             try buildAggregate()
             try tap.setMute(.mutedWhenTapped)
-            phase = .active
+            enterActive()
+        case (.dormant, .full):
+            // Permission unknown or likely denied: muting could silence the app. Prove the tap first.
+            try tap.setMute(.unmuted)
+            try enterHandoff(now: now, buildingAggregate: true)
 
         case (.handoff, .untapped):
             return false  // the app was never muted: dropping the tap is seamless
@@ -166,7 +178,7 @@ final class TapSession {
             setParameters(volume)
             try buildAggregate()
             try tap.setMute(.mutedWhenTapped)   // now read by the aggregate
-            phase = .active
+            enterActive()
 
         case (.active, .untapped), (.muting, .untapped):
             try tap.setMute(.unmuted)                 // the app's own audio returns…
@@ -175,9 +187,11 @@ final class TapSession {
         case (.active, .muteOnly):
             silens_dsp_set_gain(dsp.pointer, 0)       // smooth mute, then drop the aggregate
             phase = .muting(until: now + Self.fadeOut)
-        case (.active, .full), (.muting, .full):
+        case (.active, .full):
             setParameters(volume)
-            phase = .active
+        case (.muting, .full):
+            setParameters(volume)
+            enterActive()
         case (.muting, .muteOnly):
             break
         }
@@ -185,8 +199,10 @@ final class TapSession {
     }
 
     /// Advances timed phases. Returns false when the session is finished and should be dropped.
-    /// `permissionGranted` is true once any tap has delivered audio; `onAudio` reports the first audio seen.
-    func tick(now: ContinuousClock.Instant, permissionGranted: Bool, onAudio: () -> Void,
+    /// `permissionGranted`: known or remembered; `verifyAudio`: no tap has delivered audio in this run yet, so an
+    /// active session must still prove its tap works. `onAudio` reports audio seen; `onSilentPlayback` reports an app
+    /// playing while its tap delivers only silence (permission likely denied).
+    func tick(now: ContinuousClock.Instant, permissionGranted: Bool, verifyAudio: Bool, onAudio: () -> Void,
               onSilentPlayback: () -> Void) throws(TapError) -> Bool {
         switch phase {
         case .handoff(let since, let silentSince):
@@ -211,6 +227,23 @@ final class TapSession {
             phase = .muteOnly
         case .releasing(let until) where now >= until:
             return false
+        case .active where verifyAudio && aggregate != nil:
+            if silens_dsp_take_signal_seen(dsp.pointer) {
+                activeSilentSince = nil
+                onAudio()
+            } else if DeviceLookup.isRunningOutput(tap.processes) {
+                let start = activeSilentSince ?? now
+                activeSilentSince = start
+                if now - start >= Self.deniedAfter {
+                    // The remembered permission is stale: give the app its own audio back.
+                    engineLog.notice("\(self.identity.description, privacy: .public): tap silent while playing, unmuting")
+                    onSilentPlayback()
+                    try tap.setMute(.unmuted)
+                    try enterHandoff(now: now, buildingAggregate: false)
+                }
+            } else {
+                activeSilentSince = nil
+            }
         default:
             if aggregate != nil, silens_dsp_take_signal_seen(dsp.pointer) { onAudio() }
         }
@@ -237,10 +270,11 @@ final class TapSession {
         try buildAggregate()
     }
 
-    /// Immediate teardown (Silens quitting): give the app its own audio back first.
-    func releaseNow() {
+    /// Teardown start (Silens quitting): the app's own audio returns while the replay fades out. The engine destroys
+    /// the session after `fadeOut`.
+    func beginRelease() {
         try? tap.setMute(.unmuted)
-        dropAggregate()
+        silens_dsp_set_gain(dsp.pointer, 0)
     }
 
     // MARK: Helpers
@@ -253,8 +287,24 @@ final class TapSession {
         } else {
             try tap.setMute(.mutedWhenTapped)
             setParameters(desired)   // replay fades in from 0 while the app's direct output is muted
-            phase = .active
+            enterActive()
         }
+    }
+
+    private func enterActive() {
+        activeSilentSince = nil
+        phase = .active
+    }
+
+    /// Replay silent, app heard directly (the caller has unmuted the tap); wait for real tap audio.
+    private func enterHandoff(now: ContinuousClock.Instant, buildingAggregate: Bool) throws(TapError) {
+        silens_dsp_set_current_gain(dsp.pointer, 0)
+        silens_dsp_set_gain(dsp.pointer, 0)
+        silens_dsp_set_pan(dsp.pointer, desired.pan)
+        _ = silens_dsp_take_signal_seen(dsp.pointer)
+        if buildingAggregate { try buildAggregate() }
+        activeSilentSince = nil
+        phase = .handoff(since: now, playingSilentSince: nil)
     }
 
     private func setParameters(_ v: AppVolume) {

@@ -90,6 +90,12 @@ final class AppModel {
         engineInput.yield(EngineInput(apps: apps, volumes: volumes))
     }
 
+    /// Before quitting: every adjusted app gets its own audio back (fade, then taps destroyed).
+    func shutdown() async {
+        tasks.forEach { $0.cancel() }
+        await tapEngine.shutdown()
+    }
+
     var usesPreciseGrouping: Bool { processMonitor.usesResponsibilitySPI }
 
     // MARK: Actions
@@ -145,7 +151,11 @@ final class AppModel {
             for await status in tapEngine.status {
                 guard let self else { return }
                 self.engineStatus = status
-                if status.permission == .granted { self.defaults.set(true, forKey: Self.permissionKey) }
+                switch status.permission {
+                case .granted: self.defaults.set(true, forKey: Self.permissionKey)
+                case .likelyDenied: self.defaults.removeObject(forKey: Self.permissionKey)   // revoked since
+                case .unknown: break
+                }
             }
         })
         tasks.append(Task { [weak self, deviceMonitor] in

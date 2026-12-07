@@ -23,12 +23,21 @@ enum MainVolume {
     /// Sets and reads back: the HAL can return noErr without applying a value (Phase 0/1 findings).
     static func set(_ device: AudioObjectID, _ volume: Float) -> Bool {
         let value = Float32(max(0, min(1, volume)))
+        let before = get(device)
         do {
             try AudioObject(id: device).write(value, to: address)
         } catch {
             return false
         }
         guard let readBack = get(device) else { return false }
-        return abs(readBack - value) < 0.02
+        return isApplied(requested: value, before: before, after: readBack)
+    }
+
+    /// Many devices store volume in coarse steps, so the read-back can differ from the request by more than a
+    /// rounding error. Applied = it reached the request, or it moved toward it.
+    static func isApplied(requested: Float, before: Float?, after: Float) -> Bool {
+        if abs(after - requested) < 0.02 { return true }
+        guard let before, after != before else { return false }
+        return (after - before).sign == (requested - before).sign
     }
 }

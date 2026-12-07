@@ -44,7 +44,11 @@ public enum ProcessGrouper {
         return nil
     }
 
+    /// A path usable as an identity: `proc_pidpath` returns "" when it can't read a process's path.
+    static func stablePath(_ path: String) -> String? { path.isEmpty ? nil : path }
+
     /// System processes without an owning app are never listed (alert sounds are F4's job, daemons aren't apps).
+
     public static func isSystemProcess(_ p: RawProcess) -> Bool {
         if p.bundleID.hasPrefix("com.apple.") { return true }
         let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/Library/Apple/"]
@@ -67,14 +71,20 @@ public enum ProcessGrouper {
 
             if let (app, _) = owner(of: p, in: directory) {
                 if app.pid == excludingPID { continue }
-                identity = app.bundleID.map(AppIdentity.bundleID) ?? .path(app.bundlePath ?? p.executablePath)
+                guard let id = app.bundleID.map(AppIdentity.bundleID)
+                        ?? stablePath(app.bundlePath ?? p.executablePath).map(AppIdentity.path) else { continue }
+                identity = id
                 name = app.name
                 kind = .app
                 pid = app.pid
                 bundlePath = app.bundlePath
             } else {
                 if isSystemProcess(p) { continue }
-                identity = p.bundleID.isEmpty ? .path(p.executablePath) : .bundleID(p.bundleID)
+                // No bundle ID and no readable path: nothing stable to key settings on (an empty path would merge
+                // unrelated processes into one row and one saved setting). Not listed.
+                guard let id = p.bundleID.isEmpty ? stablePath(p.executablePath).map(AppIdentity.path)
+                                                  : .bundleID(p.bundleID) else { continue }
+                identity = id
                 let exeName = (p.executablePath as NSString).lastPathComponent
                 name = exeName.isEmpty ? (p.bundleID.isEmpty ? "PID \(p.pid)" : p.bundleID) : exeName
                 kind = .process

@@ -68,6 +68,26 @@ struct SnapshotTests {
     }
 }
 
+@Suite("Volume read-back")
+struct VolumeReadBackTests {
+    @Test func exactOrWithinRounding() {
+        #expect(MainVolume.isApplied(requested: 0.5, before: 0.2, after: 0.5))
+        #expect(MainVolume.isApplied(requested: 0.5, before: 0.2, after: 0.51))
+    }
+
+    @Test func coarseStepsCountWhenTheyMoveTowardTheRequest() {
+        // A device with 1/16 steps: 0.53 is stored as 0.5625.
+        #expect(MainVolume.isApplied(requested: 0.53, before: 0.5, after: 0.5625))
+        #expect(MainVolume.isApplied(requested: 0.3, before: 0.5, after: 0.3125))
+    }
+
+    @Test func ignoredOrWrongWayIsNotApplied() {
+        #expect(!MainVolume.isApplied(requested: 0.8, before: 0.5, after: 0.5))      // HAL said noErr, nothing changed
+        #expect(!MainVolume.isApplied(requested: 0.8, before: 0.5, after: 0.4))      // moved away
+        #expect(!MainVolume.isApplied(requested: 0.8, before: nil, after: 0.5))
+    }
+}
+
 private let hasOutputDevice: Bool = {
     guard let dev = try? AudioObject.system.defaultOutputDevice() else { return false }
     return dev != .unknown

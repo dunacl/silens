@@ -129,6 +129,13 @@ struct GroupingTests {
         #expect(a.bundlePath == nil)
     }
 
+    @Test func unreadablePathsDontMergeIntoOneRow() {
+        // proc_pidpath failed for both: no stable identity, so neither is listed (not one shared `.path("")` row).
+        let raw = [proc(1, pid: 701, exe: "", parent: 50, responsible: 701, playing: true),
+                   proc(2, pid: 702, exe: "", parent: 50, responsible: 702, playing: true)]
+        #expect(ProcessGrouper.group(raw, directory: dir, excludingPID: 999, now: now).isEmpty)
+    }
+
     @Test func playingAppsSortFirstThenByName() {
         let raw = [
             proc(1, pid: 100, bundle: "com.apple.Safari"),

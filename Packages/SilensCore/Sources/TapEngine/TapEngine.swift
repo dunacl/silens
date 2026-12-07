@@ -23,6 +23,9 @@ public actor TapEngine {
     private var failures: [AppIdentity: (message: String, at: ContinuousClock.Instant)] = [:]
     private var starting: Set<AppIdentity> = []
     private var permission: CapturePermission
+    /// A tap delivered real audio in this run. Until then a remembered `.granted` may be stale (revoked since).
+    private var permissionVerified = false
+    private var shuttingDown = false
     private var lastPublished: EngineStatus?
 
     private var ticker: Task<Void, Never>?
@@ -43,17 +46,23 @@ public actor TapEngine {
     /// Sets the world: the apps that currently exist and the user's settings. Cheap when nothing structural changes
     /// (slider drags only update the kernel's atomics).
     public func apply(apps: [AudioApp], volumes: VolumeBook) {
+        guard !shuttingDown else { return }
         self.apps = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         self.volumes = volumes
         startWatchingDevicesIfNeeded()
         reconcile()
     }
 
-    /// Releases every app immediately (Silens quitting). Apps get their own audio back.
-    public func shutdown() {
-        for session in sessions.values { session.releaseNow() }
-        sessions.removeAll()
+    /// Releases every app (Silens quitting): apps get their own audio back while the replay fades out, then every
+    /// tap and aggregate is destroyed. Later `apply` calls are ignored.
+    public func shutdown() async {
+        guard !shuttingDown else { return }
+        shuttingDown = true
         ticker?.cancel()
+        ticker = nil
+        for session in sessions.values { session.beginRelease() }
+        if !sessions.isEmpty { try? await Task.sleep(for: TapSession.fadeOut) }
+        sessions.removeAll()   // deinit: IOProc and aggregate first, then the tap
         for t in deviceWatchers + Array(rateWatchers.values) { t.cancel() }
         deviceWatchers.removeAll()
         rateWatchers.removeAll()
@@ -74,6 +83,9 @@ public actor TapEngine {
     private func reconcile() {
         let now = ContinuousClock.now
 
+        // A failure only matters while the app runs and still wants a tap (else: stale badge, endless retries).
+        for id in failures.keys where apps[id] == nil || volumes[id].mode == .untapped { failures[id] = nil }
+
         // Apps that are gone (all processes exited): keep a muted tap for the relaunch where the OS supports it
         // (macOS 26+); otherwise drop the session — nothing is playing.
         for (id, session) in sessions where apps[id] == nil {
@@ -81,7 +93,9 @@ public actor TapEngine {
                 if session.isExpired(now: now) || volumes[id].mode == .untapped { sessions[id] = nil }
                 continue
             }
-            if session.canGoDormant, volumes[id].mode != .untapped {
+            // Dormant taps keep the relaunched app muted: only safe when its tap will deliver audio (or it's muted anyway).
+            let mode = volumes[id].mode
+            if session.canGoDormant, mode == .muteOnly || (mode == .full && permission == .granted) {
                 do { try session.goDormant(now: now) } catch { sessions[id] = nil }
             } else {
                 sessions[id] = nil
@@ -93,7 +107,9 @@ public actor TapEngine {
             do {
                 if let session = sessions[id] {
                     if case .releasing = session.phase {} else { try session.update(processes: app.processObjects) }
-                    if !(try session.apply(volume, now: now)) { sessions[id] = nil }
+                    if !(try session.apply(volume, permissionGranted: permission == .granted, now: now)) {
+                        sessions[id] = nil
+                    }
                     failures[id] = nil
                 } else if volume.mode != .untapped, !app.processObjects.isEmpty, canRetry(id, now: now) {
                     create(id, app: app, volume: volume, now: now)
@@ -162,12 +178,14 @@ public actor TapEngine {
             do {
                 let before = session.state
                 let keep = try session.tick(
-                    now: now, permissionGranted: permission == .granted,
+                    now: now, permissionGranted: permission == .granted, verifyAudio: !permissionVerified,
                     onAudio: { [self] in
+                        permissionVerified = true
                         if permission != .granted { permission = .granted; changed = true }
                     },
                     onSilentPlayback: { [self] in
-                        if permission == .unknown { permission = .likelyDenied; changed = true }
+                        // Also downgrades a remembered (unverified) grant: the user may have revoked it.
+                        if !permissionVerified, permission != .likelyDenied { permission = .likelyDenied; changed = true }
                     })
                 if !keep { sessions[id] = nil; changed = true }
                 if session.state != before { changed = true }
