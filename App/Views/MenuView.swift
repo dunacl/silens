@@ -7,6 +7,7 @@ struct MenuView: View {
     /// Debug snapshots render a given style without changing the user's preference.
     var styleOverride: AppearanceStyle? = nil
     @Environment(\.openSettings) private var openSettings
+    @State private var isVisible = false
 
     var body: some View {
         SilensPanel {
@@ -24,6 +25,8 @@ struct MenuView: View {
         }
         .frame(width: 320)
         .environment(\.silensStyle, styleOverride ?? model.preferences.value.style)
+        .environment(\.menuIsVisible, isVisible)
+        .background(WindowVisibilityReader { isVisible = $0 })
     }
 
     private var header: some View {

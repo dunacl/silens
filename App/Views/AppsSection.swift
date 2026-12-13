@@ -47,6 +47,7 @@ struct AppsSection: View {
 
 /// One app: icon, name, status, mute, volume 0–200 %; the chevron reveals balance and reset.
 struct AppRowView: View {
+    @Environment(\.menuIsVisible) private var menuIsVisible
     let app: AudioApp
     let model: AppModel
     @State private var expanded = AppRowView.expandAllForSnapshots
@@ -71,7 +72,7 @@ struct AppRowView: View {
                 Spacer(minLength: 4)
                 if app.isPlaying {
                     Image(systemName: "waveform")
-                        .symbolEffect(.variableColor.iterative, isActive: !volume.muted)
+                        .symbolEffect(.variableColor.iterative, isActive: menuIsVisible && !volume.muted)   // closed menu: no CPU
                         .foregroundStyle(volume.muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                         .accessibilityHidden(true)
                 } else {
