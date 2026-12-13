@@ -135,20 +135,7 @@ final class TapAggregate {
         let outputUID: String
         do { outputUID = try output.deviceUID() } catch { throw TapError(operation: "read output UID", status: error.status) }
 
-        let description: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Silens",
-            kAudioAggregateDeviceUIDKey: silensUIDPrefix + UUID().uuidString,
-            kAudioAggregateDeviceMainSubDeviceKey: outputUID,
-            kAudioAggregateDeviceClockDeviceKey: outputUID,
-            kAudioAggregateDeviceIsPrivateKey: true,
-            kAudioAggregateDeviceIsStackedKey: false,
-            kAudioAggregateDeviceTapAutoStartKey: true,
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
-            kAudioAggregateDeviceTapListKey: [[
-                kAudioSubTapUIDKey: tap.uid,
-                kAudioSubTapDriftCompensationKey: true,   // always on (spike 11 decision)
-            ]],
-        ]
+        let description = Self.description(outputUID: outputUID, tapUID: tap.uid)
         var aggregateID = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateAggregateDevice(description as CFDictionary, &aggregateID),
                   "AudioHardwareCreateAggregateDevice")
@@ -191,6 +178,25 @@ final class TapAggregate {
             destroy()
             throw TapError(operation: "configure aggregate", status: (error as? HALError)?.status ?? -1)
         }
+    }
+
+    /// The aggregate's layout: the output device (main sub-device and clock) plus the tap as its **last** input.
+    /// Shared with the hardware tests, which check that the tap really arrives last on devices with inputs.
+    static func description(outputUID: String, tapUID: String) -> [String: Any] {
+        [
+            kAudioAggregateDeviceNameKey: "Silens",
+            kAudioAggregateDeviceUIDKey: silensUIDPrefix + UUID().uuidString,
+            kAudioAggregateDeviceMainSubDeviceKey: outputUID,
+            kAudioAggregateDeviceClockDeviceKey: outputUID,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
+            kAudioAggregateDeviceTapListKey: [[
+                kAudioSubTapUIDKey: tapUID,
+                kAudioSubTapDriftCompensationKey: true,   // always on (spike 11 decision)
+            ]],
+        ]
     }
 
     /// Stops and destroys the IOProc **before** the aggregate (and before the DSP state is freed).

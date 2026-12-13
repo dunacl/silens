@@ -21,12 +21,6 @@ private func withAllocationProbe<T>(_ body: () async throws -> T) async rethrows
     return (result, Int(alloc_probe_stop()))
 }
 
-private let liveTapsEnabled: Bool = {
-    guard ProcessInfo.processInfo.environment["SILENS_LIVE_TAP_TESTS"] == "1",
-          let dev = try? AudioObject.system.defaultOutputDevice() else { return false }
-    return dev != .unknown
-}()
-
 extension LiveCoreAudio {
     @Suite("Real-time safety", .serialized)
     struct RealTimeSafetyTests {

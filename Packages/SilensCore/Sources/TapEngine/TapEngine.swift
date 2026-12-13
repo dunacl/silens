@@ -72,11 +72,17 @@ public actor TapEngine {
 
     public var currentStatus: EngineStatus { makeStatus() }
 
-    /// Diagnostics/tests: whether the app's session currently runs an aggregate (mute-only should not, once primed).
+    /// Diagnostics/tests: whether the app's session currently runs an aggregate (every live session does; dormant ones don't).
     public func hasAggregate(_ id: AppIdentity) -> Bool { sessions[id]?.outputDeviceID != nil }
 
     /// Diagnostics/tests: the output device the app's aggregate plays to, if it has one.
     public func aggregateOutputDevice(_ id: AppIdentity) -> AudioObjectID? { sessions[id]?.outputDeviceID }
+
+    /// Tests: the tap's mute behaviour. Muting and unmuting must never change it (a switch pops).
+    func tapMuteBehavior(_ id: AppIdentity) -> CATapMuteBehavior? { sessions[id]?.tap.mute }
+
+    /// Diagnostics/tests: the sample rate the app's aggregate was built at, if it has one.
+    public func aggregateSampleRate(_ id: AppIdentity) -> Double? { sessions[id]?.sampleRate }
 
     // MARK: Reconcile
 
@@ -94,8 +100,8 @@ public actor TapEngine {
                 continue
             }
             // Dormant taps keep the relaunched app muted: only safe when its tap will deliver audio (or it's muted anyway).
-            let mode = volumes[id].mode
-            if session.canGoDormant, mode == .muteOnly || (mode == .full && permission == .granted) {
+            let volume = volumes[id]
+            if session.canGoDormant, volume.mode == .full, volume.muted || permission == .granted {
                 do { try session.goDormant(now: now) } catch { sessions[id] = nil }
             } else {
                 sessions[id] = nil
@@ -129,13 +135,8 @@ public actor TapEngine {
         publish()   // show "starting" before a call that may block on the permission prompt
         defer { starting.remove(id) }
         do {
-            switch volume.mode {
-            case .muteOnly:
-                sessions[id] = try TapSession.mute(id, processes: app.processObjects, desired: volume, now: now)
-            case .full:
+            if volume.mode == .full {
                 sessions[id] = try TapSession.handoff(id, processes: app.processObjects, desired: volume, now: now)
-            case .untapped:
-                break
             }
             failures[id] = nil
         } catch {

@@ -10,7 +10,8 @@ struct AppVolumeTests {
         #expect(AppVolume(gain: 0.5).mode == .full)
         #expect(AppVolume(gain: 1.5).mode == .full)
         #expect(AppVolume(pan: -0.3).mode == .full)
-        #expect(AppVolume(gain: 0.5, muted: true).mode == .muteOnly)
+        #expect(AppVolume(gain: 0.5, muted: true).mode == .full)
+        #expect(AppVolume(muted: true).mode == .full)      // mute is a replay gain of 0
         #expect(AppVolume(gain: 1.0004).mode == .untapped)   // slider jitter around 100 % stays untapped
     }
 

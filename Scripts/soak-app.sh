@@ -43,6 +43,8 @@ PY
     exit 0
 }
 trap summary INT TERM
+# Idle sleep would pause the audio and the sampling: keep the Mac awake while this script runs.
+caffeinate -i -w $$ &
 
 END=$(( $(date +%s) + HOURS * 3600 ))
 while (( $(date +%s) < END )); do

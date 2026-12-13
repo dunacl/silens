@@ -112,3 +112,11 @@ Tool: `Spikes/` package → `swift build`, then `.build/debug/spike <command>`; 
   - Good: an adjusted-but-idle app costs ~nothing (no IO cycles).
   - Permission inference (§4 of the plan) only works while a **tapped** process is playing; 0 callbacks means "unknown", not "denied".
   - Phase 3 check: when an idle tapped app starts playing, no lost first buffer / click / unmuted blip at playback start.
+
+### Mute pop (`spike poptest <bundle-id> [variant]`, 2026-12-13)
+- Symptom: dry, static-like pop on every mute and unmute of an adjusted app (VLC → AIR 192 4).
+- Probe: creating/destroying an aggregate on the AIR changes nothing on the device (buffer 512, rate, streams; no stop/restart).
+- By ear, app muted throughout, silent replay: (1) aggregate create/destroy, no mute changes ✔ silent; (2) `CATapMuted` ↔
+  `mutedWhenTapped` with the aggregate running ✘ pop every switch; (3) the shipped sequence ✘; (4) the same with 100 ms
+  between steps ✘ smaller pop.
+- → Switching a tap's mute behaviour while the app plays leaks a few ms of the direct output. Mute is now a replay gain of 0.

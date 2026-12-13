@@ -21,7 +21,7 @@ XCODEBUILD   := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'g
                 -derivedDataPath $(DERIVED) CODE_SIGN_IDENTITY=- -quiet
 
 .PHONY: help build run stop release \
-        test test-live test-pinned test-one check coverage smoke api-smoke snapshots soak \
+        test test-live test-pinned test-hardware test-one check coverage smoke api-smoke snapshots soak \
         log reset-permission reset-settings clean
 
 help: ## Show this list
@@ -52,6 +52,9 @@ test-live: ## All tests incl. live taps (needs audio output + "System Audio Reco
 
 test-pinned: ## Live test: app pinned to a non-default device (needs 2 output devices)
 	cd $(PACKAGE) && SILENS_LIVE_TAP_TESTS=1 swift test --filter PinnedDevice
+
+test-hardware: ## Phase 3 hardware checks: tap stream position, sample-rate change, pinned device (docs/hardware-checks.md)
+	cd $(PACKAGE) && SILENS_LIVE_TAP_TESTS=1 swift test --filter 'HardwareChecks|PinnedDevice'
 
 test-one: ## Run tests matching FILTER, e.g. make test-one FILTER=GroupingTests
 	@[[ -n "$(FILTER)" ]] || { echo "usage: make test-one FILTER=<test, suite or target>"; exit 2; }

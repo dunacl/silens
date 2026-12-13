@@ -26,14 +26,13 @@ public struct AppVolume: Codable, Sendable, Equatable {
     public enum Mode: Sendable, Equatable {
         /// 100 %, centred, unmuted: not tapped at all (zero overhead, zero added latency).
         case untapped
-        /// Muted: a `mutedWhenTapped` tap only — no aggregate, no IOProc.
-        case muteOnly
-        /// Gain and/or pan: tap + private aggregate + IOProc.
+        /// Gain, pan and/or mute: tap + private aggregate + IOProc. Mute is a replay gain of 0, so muting and
+        /// unmuting are fades with nothing else changing (a tap mute switch pops: docs/core-audio-findings.md).
         case full
     }
 
     public var mode: Mode {
-        if muted { return .muteOnly }
+        if muted { return .full }
         if abs(gain - 1) < 0.001 && abs(pan) < 0.001 { return .untapped }
         return .full
     }

@@ -3,41 +3,39 @@ import CoreAudio
 import ProcessMonitor
 import SilensDSP
 
-/// One adjusted app: its tap, maybe an aggregate, and the DSP state. Confined to the engine's queue.
+/// One adjusted app: its tap, its aggregate (while the app runs) and the DSP state. Confined to the engine's queue.
 ///
 /// Phases and transitions (spec F2):
 ///
-///     (none) ──mute──▶ muteOnly ◀──fade done── muting ◀──mute── active
-///        │                │  ▲                                  ▲  │
-///        │ gain/pan       │  └────────────── mute ──────┐       │  │ unity
-///        ▼                ▼ gain/pan (reuse muted tap)  │       │  ▼
-///     handoff ──audio seen / 0.3 s──▶ active ───────────┘   releasing ──fade done──▶ (none)
+///     (none) ──gain/pan/mute──▶ handoff ──audio seen / 0.3 s──▶ active ──100 %──▶ restoring ──fade──▶ releasing ──fade──▶ (none)
+///                                                               ▲  │ app quits (macOS 26+)
+///                                                   relaunch    │  ▼
+///                                                               dormant
+///
+/// **Mute is a gain of 0 inside `active`**: the aggregate keeps running and the replay fades out and back in. A tap's
+/// mute behaviour is never switched to mute or unmute: every switch of `kAudioTapPropertyDescription` while the app
+/// plays lets a few milliseconds of its direct output through, a dry pop against silence (spike `poptest`,
+/// 2026-12-13). Switches happen only where the app is audible anyway (handoff, release) or gone (dormant).
 ///
 /// Handoff: the tap starts **unmuted** with the replay at gain 0, so the app keeps playing by itself; it is
-/// switched to `mutedWhenTapped` while the replay fades in only once the tap has proven it receives audio
-/// (or, when permission is already known to be granted, after 0.3 s). Without permission the tap only sees
-/// digital silence — muting then would silence the app, so it never happens.
+/// switched to `mutedWhenTapped` once the tap has proven it receives audio (or after 0.3 s when permission is known to
+/// be granted, or when the app is to be muted — a silent tap mutes it just as well). Without permission the tap only
+/// sees digital silence — muting a gain-adjusted app then would silence it, so that never happens.
 ///
 /// A remembered permission can be stale (revoked since). Until a tap has delivered audio in this run, an active
 /// session keeps checking: if the app plays but the tap stays digitally silent for `deniedAfter`, the session
-/// falls back to a handoff (tap unmuted: the app is heard again) and reports silent playback.
+/// falls back to a handoff (tap unmuted: the app is heard again) and reports silent playback. A muted app stays muted.
 final class TapSession {
     enum Phase: Equatable {
-        case muteOnly
         case handoff(since: ContinuousClock.Instant, playingSilentSince: ContinuousClock.Instant?)
         case active
-        case muting(until: ContinuousClock.Instant)
+        /// Back to 100 %: the replay fades to unity first, so the hand-back happens at the app's own level.
+        case restoring(until: ContinuousClock.Instant)
         case releasing(until: ContinuousClock.Instant)
         /// The app quit (macOS 26+): tap kept, always muted, no aggregate. A relaunch rejoins the tap by itself
         /// and starts silent instead of loud; Silens then rebuilds and fades in.
         case dormant(since: ContinuousClock.Instant)
-        /// Mute from untapped: a tap's mute only takes effect once the tap has been started inside an aggregate
-        /// (listening test 2026-12-06, spike `mutetest`: created-muted ✘, switched-to-muted ✘, primed ✔). Run a silent
-        /// aggregate until the IOProc has called back, then drop it; `CATapMuted` then holds without a reader.
-        case priming(since: ContinuousClock.Instant)
     }
-
-    static let primeDuration: Duration = .milliseconds(100)
 
     static let dormantLifetime: Duration = .seconds(30 * 60)
 
@@ -75,13 +73,10 @@ final class TapSession {
 
     var state: TapState {
         switch phase {
-        case .muteOnly: .muted
         case .handoff: .waitingForAudio
         case .active: desired.muted ? .muted : .active
-        case .muting: .muted
-        case .releasing: .releasing
+        case .restoring, .releasing: .releasing
         case .dormant: .muted
-        case .priming: .muted
         }
     }
 
@@ -101,16 +96,8 @@ final class TapSession {
 
     // MARK: Creation
 
-    static func mute(_ identity: AppIdentity, processes: [AudioObjectID], desired: AppVolume,
-                     now: ContinuousClock.Instant) throws(TapError) -> TapSession {
-        let session = TapSession(identity: identity, tap: try ProcessTap(processes: processes, mute: .muted),
-                                 phase: .priming(since: now), desired: desired)
-        silens_dsp_set_current_gain(session.dsp.pointer, 0)
-        silens_dsp_set_gain(session.dsp.pointer, 0)      // the priming aggregate plays nothing
-        try session.buildAggregate()
-        return session
-    }
-
+    /// Every adjustment, mute included, starts with a handoff: the app is only muted at the tap once the replay
+    /// can take over (or, for mute, once the tap has run — its mute only holds after it was read in an aggregate).
     static func handoff(_ identity: AppIdentity, processes: [AudioObjectID], desired: AppVolume,
                         now: ContinuousClock.Instant) throws(TapError) -> TapSession {
         let session = TapSession(identity: identity, tap: try ProcessTap(processes: processes, mute: .unmuted),
@@ -132,20 +119,15 @@ final class TapSession {
         case (.releasing, _):
             return true   // finish the release first; the engine re-creates afterwards if needed
 
-        case (.priming, .untapped):
-            return false
-        case (.priming, .muteOnly):
-            break
-        case (.priming, .full):
-            // Already inside a running aggregate: let it read the tap and fade the replay in.
-            try tap.setMute(.mutedWhenTapped)
-            setParameters(volume)
-            enterActive()
-
         case (.dormant, .untapped):
             return false
-        case (.dormant, .muteOnly):
-            phase = .muteOnly
+        case (.dormant, .full) where volume.muted:
+            // Relaunched and muted: the restored tap already mutes it, and reading it keeps it muted. No mute
+            // switch (it would pop); the replay stays silent.
+            silens_dsp_set_current_gain(dsp.pointer, 0)
+            setParameters(volume)
+            try buildAggregate()
+            enterActive()
         case (.dormant, .full) where permissionGranted:
             // Relaunched: the restored tap kept it silent; replay fades in. (If the permission turns out to be
             // stale, the active-phase check falls back to a handoff.)
@@ -161,38 +143,18 @@ final class TapSession {
 
         case (.handoff, .untapped):
             return false  // the app was never muted: dropping the tap is seamless
-        case (.handoff, .muteOnly):
-            try tap.setMute(.muted)
-            dropAggregate()
-            phase = .muteOnly
         case (.handoff, .full):
             silens_dsp_set_pan(dsp.pointer, volume.pan)   // gain stays 0 until the handoff completes
 
-        case (.muteOnly, .untapped):
-            return false
-        case (.muteOnly, .muteOnly):
-            break
-        case (.muteOnly, .full):
-            // The tap already mutes the app: wrap it in an aggregate and fade the replay in.
-            silens_dsp_set_current_gain(dsp.pointer, 0)
-            setParameters(volume)
-            try buildAggregate()
-            try tap.setMute(.mutedWhenTapped)   // now read by the aggregate
-            enterActive()
-
-        case (.active, .untapped), (.muting, .untapped):
-            try tap.setMute(.unmuted)                 // the app's own audio returns…
-            silens_dsp_set_gain(dsp.pointer, 0)       // …while the replay fades out
-            phase = .releasing(until: now + Self.fadeOut)
-        case (.active, .muteOnly):
-            silens_dsp_set_gain(dsp.pointer, 0)       // smooth mute, then drop the aggregate
-            phase = .muting(until: now + Self.fadeOut)
+        case (.active, .untapped):
+            silens_dsp_set_gain(dsp.pointer, 1)       // fade to the app's own level, then hand it back
+            phase = .restoring(until: now + Self.fadeOut)
         case (.active, .full):
-            setParameters(volume)
-        case (.muting, .full):
+            setParameters(volume)                     // mute and unmute too: a fade, nothing else
+        case (.restoring, .full):
             setParameters(volume)
             enterActive()
-        case (.muting, .muteOnly):
+        case (.restoring, .untapped):
             break
         }
         return true
@@ -208,9 +170,9 @@ final class TapSession {
         case .handoff(let since, let silentSince):
             if silens_dsp_take_signal_seen(dsp.pointer) {
                 onAudio()
-                try completeHandoff()
-            } else if permissionGranted && now - since >= Self.handoffDelay {
-                try completeHandoff()
+                try completeHandoff(tapHasAudio: true)
+            } else if (permissionGranted || desired.muted) && now - since >= Self.handoffDelay {
+                try completeHandoff(tapHasAudio: false)
             } else if DeviceLookup.isRunningOutput(tap.processes) {
                 let start = silentSince ?? now
                 if now - start >= Self.deniedAfter { onSilentPlayback() }
@@ -218,13 +180,10 @@ final class TapSession {
             } else {
                 phase = .handoff(since: since, playingSilentSince: nil)
             }
-        case .priming(let since) where now - since >= Self.primeDuration && silens_dsp_callbacks(dsp.pointer) > 0:
-            dropAggregate()   // the tap stays muted (CATapMuted) from now on
-            phase = .muteOnly
-        case .muting(let until) where now >= until:
-            try tap.setMute(.muted)   // stays muted without a reader
-            dropAggregate()
-            phase = .muteOnly
+        case .restoring(let until) where now >= until:
+            try tap.setMute(.unmuted)                 // the app's own audio returns…
+            silens_dsp_set_gain(dsp.pointer, 0)       // …while the replay fades out
+            phase = .releasing(until: now + Self.fadeOut)
         case .releasing(let until) where now >= until:
             return false
         case .active where verifyAudio && aggregate != nil:
@@ -235,11 +194,14 @@ final class TapSession {
                 let start = activeSilentSince ?? now
                 activeSilentSince = start
                 if now - start >= Self.deniedAfter {
-                    // The remembered permission is stale: give the app its own audio back.
-                    engineLog.notice("\(self.identity.description, privacy: .public): tap silent while playing, unmuting")
                     onSilentPlayback()
-                    try tap.setMute(.unmuted)
-                    try enterHandoff(now: now, buildingAggregate: false)
+                    // The remembered permission is stale: give the app its own audio back — unless it is muted,
+                    // which a silent tap does just as well.
+                    if !desired.muted {
+                        engineLog.notice("\(self.identity.description, privacy: .public): tap silent while playing, unmuting")
+                        try tap.setMute(.unmuted)
+                        try enterHandoff(now: now, buildingAggregate: false)
+                    }
                 }
             } else {
                 activeSilentSince = nil
@@ -252,8 +214,8 @@ final class TapSession {
 
     var needsTicks: Bool {
         switch phase {
-        case .handoff, .muting, .releasing, .priming: true
-        case .muteOnly, .active: aggregate != nil
+        case .handoff, .restoring, .releasing: true
+        case .active: aggregate != nil
         case .dormant: false
         }
     }
@@ -279,16 +241,13 @@ final class TapSession {
 
     // MARK: Helpers
 
-    private func completeHandoff() throws(TapError) {
-        if desired.mode == .muteOnly {
-            try tap.setMute(.muted)
-            dropAggregate()
-            phase = .muteOnly
-        } else {
-            try tap.setMute(.mutedWhenTapped)
-            setParameters(desired)   // replay fades in from 0 while the app's direct output is muted
-            enterActive()
-        }
+    /// The tap takes over: from now on the app is heard only through the replay. A muted app with a tap that
+    /// carries its audio fades out from its own level instead of stopping dead.
+    private func completeHandoff(tapHasAudio: Bool) throws(TapError) {
+        try tap.setMute(.mutedWhenTapped)
+        if desired.muted && tapHasAudio { silens_dsp_set_current_gain(dsp.pointer, 1) }
+        setParameters(desired)   // replay fades to the target while the app's direct output is muted
+        enterActive()
     }
 
     private func enterActive() {
