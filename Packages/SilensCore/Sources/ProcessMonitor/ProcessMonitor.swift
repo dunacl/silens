@@ -7,8 +7,11 @@ import Foundation
 ///
 /// Change sources:
 /// - the system's process-object list (listener; fires when a process first uses audio or exits);
-/// - `IsRunningOutput` of every process object, **polled** every `pollInterval`: the HAL does not notify
+/// - `IsRunningOutput` of every **listed** process object, **polled** every `pollInterval`: the HAL does not notify
 ///   listeners when it changes (verified 2026-12-06 on macOS 27.2.1 — the value flips, no callback arrives).
+///   Objects the grouping leaves out (system services, Silens, nothing stable to key on) are not polled: they can't
+///   appear in the list. Each read is an IPC to coreaudiod (~75 µs there): all 32 objects of a typical system every
+///   150 ms cost coreaudiod ~1.6 % of a core, around the clock (2026-12-14).
 /// Process-list bursts are coalesced into one rescan after `debounce`. Target: list updated ≤ 250 ms.
 public actor ProcessMonitor {
     public nonisolated let updates: AsyncStream<[AudioApp]>
@@ -20,7 +23,7 @@ public actor ProcessMonitor {
     private let excludedPID: pid_t
 
     private var history: PlayHistory
-    /// Last-seen `IsRunningOutput` per process object, compared on every poll.
+    /// Last-seen `IsRunningOutput` per listed process object, compared on every poll.
     private var runningState: [AudioObjectID: Bool] = [:]
     private var listWatcher: Task<Void, Never>?
     private var poller: Task<Void, Never>?
@@ -43,6 +46,9 @@ public actor ProcessMonitor {
         self.excludedPID = excludingPID
         (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
+
+    /// Diagnostics/tests: how many process objects each poll reads.
+    public var polledObjectCount: Int { runningState.count }
 
     /// Current play history (to persist across launches).
     public var playHistory: PlayHistory { history }
@@ -76,7 +82,7 @@ public actor ProcessMonitor {
     /// Forces a rescan now (e.g. when an app launches or quits).
     public func refresh() { rescan() }
 
-    /// Cheap check: one property read per process object; full rescan only if something changed.
+    /// Cheap check: one property read per listed process object; full rescan only if something changed.
     private func poll() {
         for (id, wasRunning) in runningState {
             let running = (try? AudioObject(id: id).isRunningOutput()) ?? false
@@ -102,7 +108,6 @@ public actor ProcessMonitor {
 
     private func rescan() {
         let raw = ProcessSnapshot.read()
-        runningState = Dictionary(raw.map { ($0.objectID, $0.isRunningOutput) }, uniquingKeysWith: { $0 || $1 })
 
         let now = Date()
         // Apps playing until this moment get `now`, so a long playback that just stopped counts as recent.
@@ -110,6 +115,9 @@ public actor ProcessMonitor {
         let grouped = ProcessGrouper.group(raw, directory: directory, excludingPID: excludedPID, now: now,
                                            lastPlayed: history.lastPlayed)
         history.markPlaying(grouped.filter(\.isPlaying).map(\.id), at: now)
+        let listed = Set(grouped.flatMap(\.processObjects))
+        runningState = Dictionary(raw.filter { listed.contains($0.objectID) }.map { ($0.objectID, $0.isRunningOutput) },
+                                  uniquingKeysWith: { $0 || $1 })
         apps = grouped
         continuation.yield(grouped)
     }

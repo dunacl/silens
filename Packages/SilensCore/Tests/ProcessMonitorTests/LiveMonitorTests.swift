@@ -28,6 +28,20 @@ private func writeQuietWAV() throws -> URL {
 
 @Suite("Live ProcessMonitor", .enabled(if: hasOutputDevice, "needs an output device"), .serialized)
 struct LiveMonitorTests {
+    /// Polling reads only the objects of listed apps: each read is an IPC to coreaudiod, so system services that can
+    /// never be listed are skipped (2026-12-14: 32 objects → the listed ones).
+    @Test func pollsOnlyListedProcessObjects() async throws {
+        let monitor = ProcessMonitor()
+        await monitor.start()
+        let listed = Set(await monitor.apps.flatMap(\.processObjects))
+        let all = try AudioObject.system.processObjects().count
+        let polled = await monitor.polledObjectCount
+        print("process objects: \(all), listed and polled: \(polled)")
+        #expect(polled == listed.count)
+        #expect(polled <= all)
+        await monitor.stop()
+    }
+
     /// Phase 2 acceptance: "starting/stopping audio in any app updates the list within 250 ms".
     /// Measured from the moment Core Audio first reports the process as running output (5 ms polling)
     /// to the moment the monitor publishes it.
