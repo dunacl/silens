@@ -79,10 +79,10 @@ struct WelcomeView: View {
                     .font(.title2.weight(.semibold))
             }
 
-            point("speaker.wave.2",
+            point(Image("MenuBarIcon"),
                   "Silens lives in the menu bar.",
-                  "Click its speaker icon to set each app's volume and balance, mute it, or choose the output device.")
-            point("lock.shield",
+                  "Click its wave icon in the menu bar to set each app's volume and balance, mute it, or choose the output device.")
+            point(Image(systemName: "lock.shield"),
                   "One permission, asked once.",
                   "The first time you change an app's volume, macOS asks you to allow Silens to record system audio. Silens needs it to change other apps' volume. Audio is processed live on your Mac and is never recorded or sent anywhere.")
 
@@ -102,9 +102,9 @@ struct WelcomeView: View {
         .frame(width: 440)
     }
 
-    private func point(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+    private func point(_ icon: Image, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
+            icon
                 .font(.title2)
                 .foregroundStyle(.tint)
                 .frame(width: 28)

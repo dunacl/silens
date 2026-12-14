@@ -191,12 +191,12 @@
         }
       }
     },
-    "Click its speaker icon to set each app's volume and balance, mute it, or choose the output device.": {
+    "Click its wave icon in the menu bar to set each app's volume and balance, mute it, or choose the output device.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz clic en su icono de altavoz para ajustar el volumen y el balance de cada app, silenciarla o elegir el dispositivo de salida."
+            "value": "Haz clic en su icono de onda en la barra de menús para ajustar el volumen y el balance de cada app, silenciarla o elegir el dispositivo de salida."
           }
         }
       }

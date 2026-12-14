@@ -20,7 +20,7 @@ FILTER       ?=
 XCODEBUILD   := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=macOS' \
                 -derivedDataPath $(DERIVED) CODE_SIGN_IDENTITY=- -quiet
 
-.PHONY: help build run stop release \
+.PHONY: help build run stop icons release \
         test test-live test-pinned test-hardware test-one check coverage smoke api-smoke snapshots soak \
         log reset-permission reset-settings clean
 
@@ -38,6 +38,9 @@ run: build stop ## Build and launch the Debug app (quits a running copy first)
 
 stop: ## Quit a running Silens (it releases every adjusted app first)
 	@osascript -e 'if application id "$(BUNDLE_ID)" is running then tell application id "$(BUNDLE_ID)" to quit' >/dev/null
+
+icons: ## Regenerate the app icon and menu-bar icon in App/Assets.xcassets (Scripts/make-icons.swift)
+	swift Scripts/make-icons.swift
 
 release: ## Release DMG → build/release (ad-hoc unless SIGN_IDENTITY / TEAM_ID / NOTARY_PROFILE are set)
 	Scripts/build-release.sh

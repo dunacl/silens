@@ -19,7 +19,7 @@ struct SilensApp: App {
         MenuBarExtra {
             MenuView(model: model)
         } label: {
-            Image(systemName: "speaker.wave.2")
+            Image("MenuBarIcon")   // the app icon's wave, as a template image (tinted for light/dark menu bars)
                 .accessibilityLabel(Text("Silens"))
         }
         .menuBarExtraStyle(.window)
