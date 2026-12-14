@@ -411,6 +411,16 @@
         }
       }
     },
+    "Main contributor: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colaborador principal: %@"
+          }
+        }
+      }
+    },
     "Mute %@": {
       "localizations": {
         "es": {

@@ -261,6 +261,9 @@ struct PermissionsSettingsView: View {
 }
 
 struct AboutSettingsView: View {
+    /// A name, not translated: only the label around it is.
+    static let mainContributor = "Jorge Valencia"
+
     let model: AppModel
     private var usesPreciseGrouping: Bool { model.usesPreciseGrouping }
 
@@ -283,6 +286,8 @@ struct AboutSettingsView: View {
             Text(version)
                 .foregroundStyle(.secondary)
             Text("Per-app volume for macOS.")
+            Text("Main contributor: \(Self.mainContributor)")
+                .foregroundStyle(.secondary)
             Text(usesPreciseGrouping
                  ? "App grouping: precise"
                  : "App grouping: basic (Safari and other WebKit apps may share one row)")
