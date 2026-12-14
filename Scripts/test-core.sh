@@ -11,7 +11,8 @@ cd "$ROOT/Packages/SilensCore"
 CODECOV_DIR=$(dirname "$(swift test --show-codecov-path)")
 rm -rf "$CODECOV_DIR"
 
-swift test --enable-code-coverage --xunit-output "$OUT/silenscore.xml"
+# Warnings are errors (not in Package.swift: see the note there).
+swift test --enable-code-coverage --xunit-output "$OUT/silenscore.xml" -Xswiftc -warnings-as-errors
 
 # One test bundle per module: SwiftPM's own JSON covers only one of them, so export across all bundles.
 BIN_DIR=$(swift build --show-bin-path)

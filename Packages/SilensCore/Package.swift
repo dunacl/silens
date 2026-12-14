@@ -1,8 +1,11 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-/// Every target: Swift 6 language mode (default for tools 6.x) and warnings as errors.
-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+/// Every target: Swift 6 language mode (default for tools 6.x). Warnings are errors, but NOT set here: Xcode 26.3 builds
+/// this package as a dependency of the app with `-suppress-warnings`, and `.treatAllWarnings(as: .error)` then fails
+/// the app build ("conflicting options", seen in CI 2026-12-14). Scripts/test-core.sh (CI, `make test`) passes
+/// `-Xswiftc -warnings-as-errors` instead; the app target sets SWIFT_TREAT_WARNINGS_AS_ERRORS itself.
+let strict: [SwiftSetting] = []
 
 let package = Package(
     name: "SilensCore",
