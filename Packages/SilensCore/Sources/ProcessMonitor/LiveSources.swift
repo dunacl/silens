@@ -3,7 +3,7 @@ import AudioHAL
 import CoreAudio
 import Darwin
 
-// MARK: Responsible PID (private SPI, decided 2026-12-04 — see spec F1)
+// MARK: Responsible PID (private SPI, decided 2026-12-04)
 
 private typealias ResponsibilityFn = @convention(c) (pid_t) -> pid_t
 

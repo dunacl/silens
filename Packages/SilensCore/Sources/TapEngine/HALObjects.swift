@@ -33,7 +33,7 @@ final class ProcessTap {
     private(set) var processes: [AudioObjectID]
     private(set) var mute: CATapMuteBehavior
     /// Bundle IDs of the tapped processes (macOS 26+): with process restore on, a relaunched app rejoins the tap
-    /// by itself — no loud gap while Silens notices it (spec F2 known limitation).
+    /// by itself — no loud gap while Silens notices it (a known limitation on macOS 15).
     private(set) var bundleIDs: Set<String>
 
     /// - Parameter mute: `.unmuted` (handoff start), `.mutedWhenTapped` (with an aggregate reading the tap: if Silens

@@ -2,7 +2,7 @@ import AppKit
 import Preferences
 import SwiftUI
 
-/// The single place that knows about Liquid Glass vs Classic (spec F7). Views use `.silensSurface()` and
+/// The single place that knows about Liquid Glass vs Classic. Views use `.silensSurface()` and
 /// `SilensPanel`, never `glassEffect` directly.
 enum Theme {
     static var isLiquidGlassAvailable: Bool {

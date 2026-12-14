@@ -1,7 +1,7 @@
 import Foundation
 import ProcessMonitor
 
-/// What the user set for one app (spec F2).
+/// What the user set for one app.
 public struct AppVolume: Codable, Sendable, Equatable {
     public static let gainRange: ClosedRange<Float> = 0...2
     public static let unity = AppVolume()
@@ -27,7 +27,7 @@ public struct AppVolume: Codable, Sendable, Equatable {
         /// 100 %, centred, unmuted: not tapped at all (zero overhead, zero added latency).
         case untapped
         /// Gain, pan and/or mute: tap + private aggregate + IOProc. Mute is a replay gain of 0, so muting and
-        /// unmuting are fades with nothing else changing (a tap mute switch pops: docs/core-audio-findings.md).
+        /// unmuting are fades with nothing else changing (switching a tap's mute behaviour while the app plays pops).
         case full
     }
 
@@ -108,7 +108,7 @@ public enum TapState: Sendable, Equatable {
     case failed(String)
 }
 
-/// Whether "System Audio Recording Only" is granted. It can't be queried (docs/security-and-privacy.md): it's inferred from tap input.
+/// Whether "System Audio Recording Only" is granted. It can't be queried: it's inferred from tap input.
 public enum CapturePermission: Sendable, Equatable {
     /// No evidence yet (nothing tapped while playing).
     case unknown

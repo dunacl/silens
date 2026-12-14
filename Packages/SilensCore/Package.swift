@@ -23,7 +23,7 @@ let package = Package(
         .target(name: "ProcessMonitor", dependencies: ["AudioHAL"], swiftSettings: strict),
         .target(name: "OutputDevices", dependencies: ["AudioHAL"], swiftSettings: strict),
         .target(name: "Preferences", swiftSettings: strict),
-        // Real-time render kernel in C: allocation-, lock- and ARC-free by construction (docs/audio-engine.md §10).
+        // Real-time render kernel in C: allocation-, lock- and ARC-free by construction.
         .target(name: "SilensDSP", cSettings: [.unsafeFlags(["-Werror", "-Wall", "-Wextra", "-O3"])]),
         .target(name: "TapEngine", dependencies: ["AudioHAL", "ProcessMonitor", "SilensDSP"], swiftSettings: strict),
 

@@ -5,7 +5,7 @@ import SilensDSP
 
 /// One adjusted app: its tap, its aggregate (while the app runs) and the DSP state. Confined to the engine's queue.
 ///
-/// Phases and transitions (spec F2):
+/// Phases and transitions:
 ///
 ///     (none) ──gain/pan/mute──▶ handoff ──audio seen / 0.3 s──▶ active ──100 %──▶ restoring ──fade──▶ releasing ──fade──▶ (none)
 ///                                                               ▲  │ app quits (macOS 26+)

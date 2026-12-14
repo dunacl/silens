@@ -1,4 +1,4 @@
-// SilensDSP — the real-time render kernel for per-app volume (docs/audio-engine.md §10).
+// SilensDSP — the real-time render kernel for per-app volume.
 //
 // Written in C so the IOProc path is allocation-free, lock-free and ARC-free by construction.
 // The state is opaque: create/destroy and all setters run on non-real-time threads; only

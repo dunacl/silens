@@ -35,7 +35,7 @@ public struct AudioApp: Sendable, Hashable, Identifiable {
     /// Core Audio process objects in this group (sorted). A tap for this app covers all of them.
     public var processObjects: [AudioObjectID]
     /// True if any process in the group is running audio output right now.
-    /// (An open output stream: can be true while silent — accepted for the indicator, see spec F1.)
+    /// (An open output stream: can be true while silent — accepted for the indicator.)
     public var isPlaying: Bool
     /// Last time the group was seen playing, if ever (while this monitor ran).
     public var lastPlayed: Date?

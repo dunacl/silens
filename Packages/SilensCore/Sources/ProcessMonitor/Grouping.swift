@@ -12,7 +12,7 @@ public protocol AppDirectory: Sendable {
     func parentPID(of pid: pid_t) -> pid_t?
 }
 
-/// Turns raw Core Audio process objects into user-facing app rows (spec F1, decided in spike 10).
+/// Turns raw Core Audio process objects into user-facing app rows (decided in spike 10).
 public enum ProcessGrouper {
     /// How an owner was found (for diagnostics and tests).
     public enum OwnerSource: Sendable, Equatable {

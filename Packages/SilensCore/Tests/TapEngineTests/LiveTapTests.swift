@@ -68,7 +68,7 @@ extension LiveCoreAudio {
             await engine.shutdown()
         }
 
-        /// spec F2 known limitation: an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
+        /// Known limitation (macOS 15): an adjusted app relaunches loud until Silens re-taps it. Measures the gap.
         @Test(.timeLimit(.minutes(1)))
         func relaunchGap() async throws {
             let engine = TapEngine(permissionGranted: true)
@@ -91,7 +91,7 @@ extension LiveCoreAudio {
         }
 
         /// Phase 5: after wake (and on returning to this user session) every aggregate is rebuilt, and the app stays
-        /// adjusted. The real sleep is checked by ear (docs/hardware-checks.md).
+        /// adjusted. The real sleep is checked by ear.
         @Test(.timeLimit(.minutes(1)))
         func wakeRebuildsEveryAggregate() async throws {
             let player = try LivePlayer()

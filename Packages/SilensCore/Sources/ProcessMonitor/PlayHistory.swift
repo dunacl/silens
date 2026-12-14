@@ -1,6 +1,6 @@
 import Foundation
 
-/// When each app last played audio. Persisted by the app so "recently active" survives a relaunch (spec F1).
+/// When each app last played audio. Persisted by the app so "recently active" survives a relaunch.
 public struct PlayHistory: Sendable, Equatable, Codable {
     /// Longest "recently" window offered in Settings; older entries are useless.
     public static let maxAge: TimeInterval = 60 * 60

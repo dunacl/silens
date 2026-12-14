@@ -13,7 +13,7 @@ xcuserdata/
 *.profraw
 *.profdata
 
-# Private roadmap (public docs live in docs/)
+# Private: roadmap and design documentation
 PLAN.md
 docs/
 

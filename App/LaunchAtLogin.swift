@@ -1,6 +1,6 @@
 import ServiceManagement
 
-/// Launch at login (spec F5), backed by `SMAppService.mainApp`. The user can also switch it off — or have to approve
+/// Launch at login, backed by `SMAppService.mainApp`. The user can also switch it off — or have to approve
 /// it — in System Settings → General → Login Items & Extensions, so the state is always read back from the system, never stored.
 enum LaunchAtLogin {
     enum State: Equatable {

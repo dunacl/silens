@@ -1,6 +1,6 @@
 import Foundation
 
-/// The system **alert volume** (spec F4): how loud alerts and UI sounds play, as a fraction of the output volume —
+/// The system **alert volume**: how loud alerts and UI sounds play, as a fraction of the output volume —
 /// the "Alert volume" slider in System Settings → Sound.
 ///
 /// Read and written through Standard Additions (`get volume settings` / `set volume alert volume`), the documented

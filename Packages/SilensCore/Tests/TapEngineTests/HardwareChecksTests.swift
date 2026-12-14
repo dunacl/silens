@@ -7,7 +7,6 @@ import Testing
 
 /// Phase 3 checks that need particular hardware (the AIR 192 4: an output device that also has inputs and several
 /// sample rates). Run them with that device as the **default output**: `make test-hardware`.
-/// The by-ear counterparts are in docs/hardware-checks.md.
 
 private let defaultOutput: AudioObject? = liveTapsEnabled ? try? AudioObject.system.defaultOutputDevice() : nil
 

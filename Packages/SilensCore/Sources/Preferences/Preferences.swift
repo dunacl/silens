@@ -1,13 +1,13 @@
 import Foundation
 import Observation
 
-/// Window/panel style (spec F7).
+/// Window/panel style.
 public enum AppearanceStyle: String, Codable, CaseIterable, Sendable {
     case liquidGlass
     case classic
 }
 
-/// Light/dark choice (spec F7).
+/// Light/dark choice.
 public enum ThemeChoice: String, Codable, CaseIterable, Sendable {
     case system, light, dark
 }
