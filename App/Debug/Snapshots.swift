@@ -72,14 +72,24 @@ enum Snapshots {
         }
         func snapshot(to url: URL) {
             host.layoutSubtreeIfNeeded()
-            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-            host.cacheDisplay(in: host.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            Snapshots.writePNG(of: host, to: url)
         }
     }
 
     private static func render(model: AppModel, style: AppearanceStyle, theme: ThemeChoice, to url: URL) {
         renderView(MenuView(model: model, styleOverride: style), theme: theme, to: url)
+    }
+
+    /// PNG at 2× (Retina) whatever the window's screen: sharp in the README and in reviews.
+    static func writePNG(of view: NSView, to url: URL, scale: CGFloat = 2) {
+        let bounds = view.bounds
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale),
+                                         pixelsHigh: Int(bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = bounds.size   // points: the view draws at `scale` pixels per point
+        view.cacheDisplay(in: bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 
     private static func renderView(_ root: some View, theme: ThemeChoice, to url: URL) {
@@ -95,9 +105,7 @@ enum Snapshots {
         window.orderFrontRegardless()
         host.layoutSubtreeIfNeeded()
         host.display()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        writePNG(of: host, to: url)
         window.orderOut(nil)
     }
 }
