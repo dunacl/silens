@@ -55,10 +55,12 @@ public enum ProcessGrouper {
         return systemPrefixes.contains { p.executablePath.hasPrefix($0) }
     }
 
-    /// Groups processes into apps. Excludes `excludingPID` (Silens itself) and unowned system processes.
+    /// Groups processes into apps. Excludes `excludingPID` (Silens itself), any app or process with the bundle ID
+    /// `excludingBundleID` (another running copy of Silens, e.g. a debug build next to the installed one: it plays
+    /// through its own aggregates and would list itself) and unowned system processes.
     /// `lastPlayed` carries history from the previous scan; groups playing now get `now`.
     public static func group(_ processes: [RawProcess], directory: AppDirectory, excludingPID: pid_t,
-                             now: Date, lastPlayed: [AppIdentity: Date] = [:]) -> [AudioApp] {
+                             excludingBundleID: String? = nil, now: Date, lastPlayed: [AppIdentity: Date] = [:]) -> [AudioApp] {
         var groups: [AppIdentity: AudioApp] = [:]
         var order: [AppIdentity] = []
 
@@ -91,6 +93,8 @@ public enum ProcessGrouper {
                 pid = p.pid
                 bundlePath = nil
             }
+
+            if let excludingBundleID, identity == .bundleID(excludingBundleID) { continue }
 
             if var existing = groups[identity] {
                 existing.processObjects.append(p.objectID)

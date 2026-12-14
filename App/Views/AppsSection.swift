@@ -63,6 +63,14 @@ struct AppRowView: View {
     static let expandAllForSnapshots = false
     #endif
 
+    /// VoiceOver: "Centered", "Left 40 %", "Right 40 %" rather than the slider's raw −1…1.
+    private var balanceDescription: String {
+        let pan = Double(volume.pan)
+        if abs(pan) < 0.005 { return String(localized: "Centered") }
+        let amount = abs(pan).formatted(.percent.precision(.fractionLength(0)))
+        return pan < 0 ? String(localized: "Left \(amount)") : String(localized: "Right \(amount)")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -111,12 +119,14 @@ struct AppRowView: View {
                 Slider(value: gainBinding, in: 0...2)
                     .background(alignment: .center) { UnityTick() }
                     .disabled(volume.muted)
+                    .opacity(volume.muted ? 0.4 : 1)   // a muted app's level reads as inactive, not as "loud"
                     .accessibilityLabel(Text("Volume of \(app.name)"))
                     .accessibilityValue(Text(Double(volume.gain), format: .percent.precision(.fractionLength(0))))
 
                 Text(Double(volume.gain), format: .percent.precision(.fractionLength(0)))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(percentStyle)
+                    .opacity(volume.muted ? 0.4 : 1)
                     .frame(width: 38, alignment: .trailing)
                     .accessibilityHidden(true)
             }
@@ -130,11 +140,13 @@ struct AppRowView: View {
                         .accessibilityHidden(true)
                     Slider(value: panBinding, in: -1...1)
                         .accessibilityLabel(Text("Balance of \(app.name)"))
+                        .accessibilityValue(Text(balanceDescription))
                     Text("R")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     Button("Reset") { model.resetVolume(for: app.id) }
+                        .accessibilityLabel(Text("Reset \(app.name)"))
                         .controlSize(.small)
                         .silensButtonStyle()
                         .disabled(volume == .unity)

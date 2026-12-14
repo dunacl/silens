@@ -32,6 +32,8 @@ enum Snapshots {
                            theme: theme, to: dir.appendingPathComponent("settings-apps-classic-\(theme.rawValue).png"))
                 renderView(PermissionsSettingsView(permission: .granted).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-permissions-classic-\(theme.rawValue).png"))
+                renderView(AboutSettingsView(model: model).environment(\.silensStyle, .classic).frame(width: 480),
+                           theme: theme, to: dir.appendingPathComponent("settings-about-classic-\(theme.rawValue).png"))
             }
             for theme in [ThemeChoice.light, .dark] {
                 renderView(WelcomeView(model: model), theme: theme,

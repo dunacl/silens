@@ -115,6 +115,14 @@ struct GroupingTests {
         #expect(ProcessGrouper.group(raw, directory: d, excludingPID: 999, now: now).isEmpty)
     }
 
+    /// A second copy of Silens (debug build next to the installed one) plays through its aggregates: not listed.
+    @Test func anotherCopyOfSilensIsExcluded() {
+        let raw = [proc(1, pid: 555, bundle: "cl.hint.Silens", playing: true),
+                   proc(2, pid: 777, bundle: "org.videolan.vlc", playing: true)]
+        let apps = ProcessGrouper.group(raw, directory: dir, excludingPID: 999, excludingBundleID: "cl.hint.Silens", now: now)
+        #expect(apps.map(\.id) == [.bundleID("org.videolan.vlc")])
+    }
+
     @Test func systemSoundServerIsHidden() {
         let raw = [proc(1, pid: 998, bundle: "systemsoundserverd", exe: "/usr/sbin/systemsoundserverd", playing: true)]
         #expect(ProcessGrouper.group(raw, directory: dir, excludingPID: 999, now: now).isEmpty)

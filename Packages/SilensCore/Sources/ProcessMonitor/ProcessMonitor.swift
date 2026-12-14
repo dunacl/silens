@@ -21,6 +21,7 @@ public actor ProcessMonitor {
     private let debounce: Duration
     private let pollInterval: Duration
     private let excludedPID: pid_t
+    private let excludedBundleID: String?
 
     private var history: PlayHistory
     /// Last-seen `IsRunningOutput` per listed process object, compared on every poll.
@@ -36,14 +37,16 @@ public actor ProcessMonitor {
     /// - Parameters:
     ///   - history: when apps last played, e.g. restored from the previous launch.
     ///   - excludingPID: never listed (Silens itself). Tests pass another value to observe their own process.
+    ///   - excludingBundleID: never listed either: other running copies of Silens.
     public init(directory: AppDirectory = RunningAppsDirectory(), history: PlayHistory = PlayHistory(),
                 debounce: Duration = .milliseconds(30), pollInterval: Duration = .milliseconds(150),
-                excludingPID: pid_t = getpid()) {
+                excludingPID: pid_t = getpid(), excludingBundleID: String? = Bundle.main.bundleIdentifier) {
         self.directory = directory
         self.history = history
         self.debounce = debounce
         self.pollInterval = pollInterval
         self.excludedPID = excludingPID
+        self.excludedBundleID = excludingBundleID
         (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -112,7 +115,8 @@ public actor ProcessMonitor {
         let now = Date()
         // Apps playing until this moment get `now`, so a long playback that just stopped counts as recent.
         history.markPlaying(apps.filter(\.isPlaying).map(\.id), at: now)
-        let grouped = ProcessGrouper.group(raw, directory: directory, excludingPID: excludedPID, now: now,
+        let grouped = ProcessGrouper.group(raw, directory: directory, excludingPID: excludedPID,
+                                           excludingBundleID: excludedBundleID, now: now,
                                            lastPlayed: history.lastPlayed)
         history.markPlaying(grouped.filter(\.isPlaying).map(\.id), at: now)
         let listed = Set(grouped.flatMap(\.processObjects))

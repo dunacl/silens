@@ -66,7 +66,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permite Silens en Ajustes del Sistema → General → Ítems de inicio y extensiones."
+            "value": "Permite a Silens en Ajustes del Sistema → General → Ítems de inicio y extensiones."
           }
         }
       }
@@ -116,7 +116,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apariencia"
+            "value": "Aspecto"
           }
         }
       }
@@ -147,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Balance de %@"
+          }
+        }
+      }
+    },
+    "Centered": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centrado"
           }
         }
       }
@@ -706,7 +716,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los ajustes se recuerdan por app y se vuelven a aplicar cada vez que la app suena."
+            "value": "Los ajustes se recuerdan por app y se vuelven a aplicar cada vez que la app reproduce sonido."
           }
         }
       }
@@ -869,7 +879,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La primera vez que cambies el volumen de una app, macOS te pedirá que permitas a Silens grabar el audio del sistema. Silens lo necesita para cambiar el volumen de otras apps. El audio se procesa en vivo en tu Mac y nunca se graba ni se envía a ningún sitio."
+            "value": "La primera vez que cambies el volumen de una app, macOS te pedirá que permitas a Silens grabar el audio del sistema. Silens lo necesita para cambiar el volumen de otras apps. El audio se procesa en vivo en tu Mac y nunca se graba ni se envía a ningún lugar."
           }
         }
       }
