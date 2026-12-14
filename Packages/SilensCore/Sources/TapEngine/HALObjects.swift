@@ -127,11 +127,15 @@ final class TapAggregate {
     let outputDeviceID: AudioObjectID
     let sampleRate: Double
     private var ioProc: AudioDeviceIOProcID?
-    private var overloadListener: AudioObjectPropertyListenerBlock?
+    /// Overloads (logged) and abnormal IO stops (logged, reported to the engine), removed in `destroy`.
+    private var listeners: [(AudioObjectPropertySelector, AudioObjectPropertyListenerBlock)] = []
     private static let listenerQueue = DispatchQueue(label: "cl.hint.Silens.TapEngine.overloads", qos: .utility)
 
     /// Creates, configures and starts. The first start in a session can block on the permission prompt.
-    init(output: AudioObject, tap: ProcessTap, dsp: DSPHandle) throws(TapError) {
+    /// `onIOStopped`: the aggregate's IO stopped abnormally (device reset or gone, e.g. around sleep); called on a
+    /// utility queue.
+    init(output: AudioObject, tap: ProcessTap, dsp: DSPHandle,
+         onIOStopped: @escaping @Sendable () -> Void = {}) throws(TapError) {
         let outputUID: String
         do { outputUID = try output.deviceUID() } catch { throw TapError(operation: "read output UID", status: error.status) }
 
@@ -163,12 +167,11 @@ final class TapAggregate {
             try check(AudioDeviceStart(aggregateID, procID), "AudioDeviceStart")
             // Overloads = the IO thread missed a deadline (an audible glitch). Logged for the soak test.
             let deviceName = (try? output.name()) ?? "?"
-            let listener: AudioObjectPropertyListenerBlock = { _, _ in
-                engineLog.error("IO overload on aggregate \(aggregateID) (\(deviceName))")
-            }
-            var address = PropertyAddress.global(kAudioDeviceProcessorOverload).raw
-            if AudioObjectAddPropertyListenerBlock(aggregateID, &address, Self.listenerQueue, listener) == noErr {
-                overloadListener = listener
+            let aggregate = aggregateID
+            listen(kAudioDeviceProcessorOverload) { engineLog.error("IO overload on aggregate \(aggregate) (\(deviceName))") }
+            listen(kAudioDevicePropertyIOStoppedAbnormally) {
+                engineLog.error("IO stopped abnormally on aggregate \(aggregate) (\(deviceName))")
+                onIOStopped()
             }
             engineLog.info("aggregate \(aggregateID) started on \(deviceName) at \(self.sampleRate) Hz")
         } catch let error as TapError {
@@ -200,12 +203,20 @@ final class TapAggregate {
     }
 
     /// Stops and destroys the IOProc **before** the aggregate (and before the DSP state is freed).
-    func destroy() {
-        if let overloadListener {
-            var address = PropertyAddress.global(kAudioDeviceProcessorOverload).raw
-            AudioObjectRemovePropertyListenerBlock(id, &address, Self.listenerQueue, overloadListener)
-            self.overloadListener = nil
+    private func listen(_ selector: AudioObjectPropertySelector, _ action: @escaping @Sendable () -> Void) {
+        let listener: AudioObjectPropertyListenerBlock = { _, _ in action() }
+        var address = PropertyAddress.global(selector).raw
+        if AudioObjectAddPropertyListenerBlock(id, &address, Self.listenerQueue, listener) == noErr {
+            listeners.append((selector, listener))
         }
+    }
+
+    func destroy() {
+        for (selector, listener) in listeners {
+            var address = PropertyAddress.global(selector).raw
+            AudioObjectRemovePropertyListenerBlock(id, &address, Self.listenerQueue, listener)
+        }
+        listeners.removeAll()
         if let ioProc {
             AudioDeviceStop(id, ioProc)
             AudioDeviceDestroyIOProcID(id, ioProc)

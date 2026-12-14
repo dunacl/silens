@@ -52,9 +52,13 @@ final class TapSession {
     var desired: AppVolume
     /// Active but unverified: when the app started playing while the tap delivered only silence.
     private var activeSilentSince: ContinuousClock.Instant?
+    /// Passed to every aggregate this session builds: its IO stopped abnormally.
+    private let onIOStopped: @Sendable () -> Void
 
-    private init(identity: AppIdentity, tap: ProcessTap, phase: Phase, desired: AppVolume) {
+    private init(identity: AppIdentity, tap: ProcessTap, phase: Phase, desired: AppVolume,
+                 onIOStopped: @escaping @Sendable () -> Void) {
         self.identity = identity
+        self.onIOStopped = onIOStopped
         self.tap = tap
         self.phase = phase
         self.desired = desired
@@ -99,9 +103,11 @@ final class TapSession {
     /// Every adjustment, mute included, starts with a handoff: the app is only muted at the tap once the replay
     /// can take over (or, for mute, once the tap has run — its mute only holds after it was read in an aggregate).
     static func handoff(_ identity: AppIdentity, processes: [AudioObjectID], desired: AppVolume,
-                        now: ContinuousClock.Instant) throws(TapError) -> TapSession {
+                        now: ContinuousClock.Instant,
+                        onIOStopped: @escaping @Sendable () -> Void = {}) throws(TapError) -> TapSession {
         let session = TapSession(identity: identity, tap: try ProcessTap(processes: processes, mute: .unmuted),
-                                 phase: .handoff(since: now, playingSilentSince: nil), desired: desired)
+                                 phase: .handoff(since: now, playingSilentSince: nil), desired: desired,
+                                 onIOStopped: onIOStopped)
         silens_dsp_set_current_gain(session.dsp.pointer, 0)
         silens_dsp_set_gain(session.dsp.pointer, 0)      // replay silent until the tap mutes the app
         silens_dsp_set_pan(session.dsp.pointer, desired.pan)
@@ -275,7 +281,7 @@ final class TapSession {
         guard let device = DeviceLookup.outputDevice(for: tap.processes) else {
             throw TapError(operation: "find output device", status: -1)
         }
-        aggregate = try TapAggregate(output: device, tap: tap, dsp: dsp)
+        aggregate = try TapAggregate(output: device, tap: tap, dsp: dsp, onIOStopped: onIOStopped)
     }
 
     private func dropAggregate() {

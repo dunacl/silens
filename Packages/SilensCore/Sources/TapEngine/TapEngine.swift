@@ -33,6 +33,11 @@ public actor TapEngine {
     private var rateWatchers: [AudioObjectID: Task<Void, Never>] = [:]
 
     static let retryAfter: Duration = .seconds(5)
+    /// After wake or a return to this user session, devices settle before aggregates are rebuilt.
+    static let settleAfterWake: Duration = .seconds(1)
+    /// At most one rebuild per app this often after its IO stopped abnormally (no rebuild loops).
+    static let ioStopRebuildInterval: Duration = .seconds(2)
+    private var lastIOStopRebuild: [AppIdentity: ContinuousClock.Instant] = [:]
 
     /// - Parameter permissionGranted: remembered from a previous launch (a tap once delivered audio).
     ///   Lets the handoff finish after 0.3 s instead of waiting for the app's first sound.
@@ -51,6 +56,57 @@ public actor TapEngine {
         self.volumes = volumes
         startWatchingDevicesIfNeeded()
         reconcile()
+    }
+
+    // MARK: Sleep, wake and user sessions
+
+    /// The Mac is going to sleep. Logged only: the HAL stops all IO by itself.
+    public func systemWillSleep() {
+        engineLog.notice("system going to sleep")
+    }
+
+    /// The Mac woke: devices may have been reset or re-enumerated (USB), so every aggregate is rebuilt once
+    /// devices have settled. Costs adjusted apps a short fade-in right after wake.
+    public func systemDidWake() async {
+        engineLog.notice("system woke")
+        try? await Task.sleep(for: Self.settleAfterWake)
+        rebuildAll(reason: "after wake")
+    }
+
+    /// Fast user switching: another user's session is now on screen. Logged only.
+    public func sessionDidResignActive() {
+        engineLog.notice("user session inactive (another user is active)")
+    }
+
+    /// Back to this user's session: rebuild every aggregate, as after wake.
+    public func sessionDidBecomeActive() async {
+        engineLog.notice("user session active again")
+        try? await Task.sleep(for: Self.settleAfterWake)
+        rebuildAll(reason: "after returning to this user session")
+    }
+
+    private func rebuildAll(reason: String) {
+        guard !shuttingDown else { return }
+        let now = ContinuousClock.now
+        let rebuilding = sessions.filter { $0.value.outputDeviceID != nil }
+        engineLog.notice("\(reason): rebuilding \(rebuilding.count) aggregate(s)")
+        for (id, session) in rebuilding {
+            do { try session.rebuild() } catch { fail(id, error, now: now) }
+        }
+        updateRateWatchers()
+        publish()
+    }
+
+    /// An aggregate's IO stopped abnormally: rebuild that app's aggregate (on the device it now plays to).
+    private func ioStopped(_ id: AppIdentity) {
+        guard !shuttingDown, let session = sessions[id], session.outputDeviceID != nil else { return }
+        let now = ContinuousClock.now
+        if let last = lastIOStopRebuild[id], now - last < Self.ioStopRebuildInterval { return }
+        lastIOStopRebuild[id] = now
+        engineLog.notice("\(id.description): IO stopped, rebuilding")
+        do { try session.rebuild() } catch { fail(id, error, now: now) }
+        updateRateWatchers()
+        publish()
     }
 
     /// Releases every app (Silens quitting): apps get their own audio back while the replay fades out, then every
@@ -80,6 +136,9 @@ public actor TapEngine {
 
     /// Tests: the tap's mute behaviour. Muting and unmuting must never change it (a switch pops).
     func tapMuteBehavior(_ id: AppIdentity) -> CATapMuteBehavior? { sessions[id]?.tap.mute }
+
+    /// Tests: the app's aggregate device, to tell a rebuilt aggregate from the old one.
+    func aggregateObjectID(_ id: AppIdentity) -> AudioObjectID? { sessions[id]?.aggregate?.id }
 
     /// Diagnostics/tests: the sample rate the app's aggregate was built at, if it has one.
     public func aggregateSampleRate(_ id: AppIdentity) -> Double? { sessions[id]?.sampleRate }
@@ -136,7 +195,8 @@ public actor TapEngine {
         defer { starting.remove(id) }
         do {
             if volume.mode == .full {
-                sessions[id] = try TapSession.handoff(id, processes: app.processObjects, desired: volume, now: now)
+                sessions[id] = try TapSession.handoff(id, processes: app.processObjects, desired: volume, now: now,
+                                                      onIOStopped: { [weak self] in Task { await self?.ioStopped(id) } })
             }
             failures[id] = nil
         } catch {

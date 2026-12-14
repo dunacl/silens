@@ -220,6 +220,19 @@ final class AppModel {
 
         // Names and owners can change when apps launch or quit (e.g. a helper's owner appears).
         let center = NSWorkspace.shared.notificationCenter
+        // Sleep, wake and fast user switching: devices can be reset meanwhile; the engine rebuilds after wake and
+        // on returning to this user's session.
+        let lifecycle: [(Notification.Name, @Sendable (TapEngine) async -> Void)] = [
+            (NSWorkspace.willSleepNotification, { await $0.systemWillSleep() }),
+            (NSWorkspace.didWakeNotification, { await $0.systemDidWake() }),
+            (NSWorkspace.sessionDidResignActiveNotification, { await $0.sessionDidResignActive() }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, { await $0.sessionDidBecomeActive() }),
+        ]
+        for (name, action) in lifecycle {
+            workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [tapEngine] _ in
+                Task { await action(tapEngine) }
+            })
+        }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [processMonitor] _ in
                 Task { await processMonitor.refresh() }

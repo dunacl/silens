@@ -90,6 +90,30 @@ extension LiveCoreAudio {
             await engine.shutdown()
         }
 
+        /// Phase 5: after wake (and on returning to this user session) every aggregate is rebuilt, and the app stays
+        /// adjusted. The real sleep is checked by ear (docs/hardware-checks.md).
+        @Test(.timeLimit(.minutes(1)))
+        func wakeRebuildsEveryAggregate() async throws {
+            let player = try LivePlayer()
+            let app = try await liveApp(for: player.process.processIdentifier)
+            let engine = TapEngine(permissionGranted: true)
+            var book = VolumeBook()
+            book[app.id] = AppVolume(gain: 0.5)
+            await engine.apply(apps: [app], volumes: book)
+            #expect(await waitForState(engine, app.id) { $0 == .active })
+            let before = try #require(await engine.aggregateObjectID(app.id))
+
+            await engine.systemDidWake()
+            let after = try #require(await engine.aggregateObjectID(app.id))
+            #expect(after != before)
+            #expect(await engine.currentStatus.states[app.id] == .active)
+
+            await engine.sessionDidBecomeActive()
+            #expect(await engine.aggregateObjectID(app.id) != after)
+            #expect(await engine.currentStatus.states[app.id] == .active)
+            await engine.shutdown()
+        }
+
         @Test func untouchedAppsAreNeverTapped() async throws {
             let player = try LivePlayer()
             let app = try await liveApp(for: player.process.processIdentifier)
