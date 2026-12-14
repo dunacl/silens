@@ -31,6 +31,9 @@ public actor TapEngine {
     private var ticker: Task<Void, Never>?
     private var deviceWatchers: [Task<Void, Never>] = []
     private var rateWatchers: [AudioObjectID: Task<Void, Never>] = [:]
+    /// Per adjusted app: the process objects watched for `kAudioProcessPropertyDevices` changes (the app switching
+    /// its own output device), and the watching tasks.
+    private var appDeviceWatchers: [AppIdentity: (objects: [AudioObjectID], tasks: [Task<Void, Never>])] = [:]
 
     static let retryAfter: Duration = .seconds(5)
     /// After wake or a return to this user session, devices settle before aggregates are rebuilt.
@@ -93,7 +96,7 @@ public actor TapEngine {
         for (id, session) in rebuilding {
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
-        updateRateWatchers()
+        updateWatchers()
         publish()
     }
 
@@ -105,7 +108,7 @@ public actor TapEngine {
         lastIOStopRebuild[id] = now
         engineLog.notice("\(id.description): IO stopped, rebuilding")
         do { try session.rebuild() } catch { fail(id, error, now: now) }
-        updateRateWatchers()
+        updateWatchers()
         publish()
     }
 
@@ -119,7 +122,8 @@ public actor TapEngine {
         for session in sessions.values { session.beginRelease() }
         if !sessions.isEmpty { try? await Task.sleep(for: TapSession.fadeOut) }
         sessions.removeAll()   // deinit: IOProc and aggregate first, then the tap
-        for t in deviceWatchers + Array(rateWatchers.values) { t.cancel() }
+        for t in deviceWatchers + Array(rateWatchers.values) + appDeviceWatchers.values.flatMap(\.tasks) { t.cancel() }
+        appDeviceWatchers.removeAll()
         deviceWatchers.removeAll()
         rateWatchers.removeAll()
         publish()
@@ -184,7 +188,7 @@ public actor TapEngine {
             }
         }
         // Settings removed for a running app (reset): handled above via `.unity`.
-        updateRateWatchers()
+        updateWatchers()
         scheduleTicks()
         publish()
     }
@@ -296,13 +300,14 @@ public actor TapEngine {
             engineLog.notice("\(id.description): output device changed, rebuilding")
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
-        updateRateWatchers()
+        updateWatchers()
         publish()
     }
 
     /// Rebuild when a device we play to changes sample rate. One change fires up to 3 notifications (spike 4):
     /// rebuild only if the rate differs from what the aggregate was built for.
-    private func updateRateWatchers() {
+    private func updateWatchers() {
+        updateAppDeviceWatchers()
         let inUse = Set(sessions.values.compactMap(\.outputDeviceID))
         for (device, task) in rateWatchers where !inUse.contains(device) {
             task.cancel()
@@ -318,6 +323,40 @@ public actor TapEngine {
                 }
             }
         }
+    }
+
+    /// An app can switch its own output device (VLC: Audio → Audio Device) without the default changing. Its
+    /// process objects notify `kAudioProcessPropertyDevices` on every start, stop and switch (2026-12-14, probe), so
+    /// each adjusted app's objects are watched and its aggregate follows the app.
+    private func updateAppDeviceWatchers() {
+        for (id, watch) in appDeviceWatchers where sessions[id]?.processes != watch.objects {
+            watch.tasks.forEach { $0.cancel() }
+            appDeviceWatchers[id] = nil
+        }
+        for (id, session) in sessions where appDeviceWatchers[id] == nil {
+            let tasks = session.processes.compactMap { object -> Task<Void, Never>? in
+                guard let changes = try? AudioObject(id: object).changes(of: .output(kAudioProcessPropertyDevices))
+                else { return nil }
+                return Task { [weak self] in
+                    for await _ in changes {
+                        try? await Task.sleep(for: .milliseconds(30))   // coalesce stop + start
+                        await self?.appDeviceChanged(id)
+                    }
+                }
+            }
+            appDeviceWatchers[id] = (session.processes, tasks)
+        }
+    }
+
+    /// Rebuild on the device the app now plays to. An app that stopped playing reports no device: keep the
+    /// aggregate where it is (pausing on a non-default device must not move it to the default and back).
+    private func appDeviceChanged(_ id: AppIdentity) {
+        guard !shuttingDown, let session = sessions[id], let current = session.outputDeviceID,
+              let playing = DeviceLookup.playingDevice(for: session.processes), playing.id != current else { return }
+        engineLog.notice("\(id.description): app switched to \((try? playing.name()) ?? "?"), rebuilding")
+        do { try session.rebuild() } catch { fail(id, error, now: .now) }
+        updateWatchers()
+        publish()
     }
 
     private func rateChanged(_ device: AudioObjectID) {

@@ -230,6 +230,11 @@ enum DeviceLookup {
     /// The output device an app plays to: the first output device its processes use (not one of ours),
     /// else the system default. Design: each app's aggregate uses the device that app plays to (spike 11).
     static func outputDevice(for processes: [AudioObjectID]) -> AudioObject? {
+        playingDevice(for: processes) ?? (try? AudioObject.system.defaultOutputDevice())
+    }
+
+    /// The first output device the processes play to (not one of ours); nil while they play nowhere.
+    static func playingDevice(for processes: [AudioObjectID]) -> AudioObject? {
         for p in processes {
             guard let devices = try? AudioObject(id: p).readArray(.output(kAudioProcessPropertyDevices), of: AudioObjectID.self)
             else { continue }
@@ -240,7 +245,7 @@ enum DeviceLookup {
                 return device
             }
         }
-        return try? AudioObject.system.defaultOutputDevice()
+        return nil
     }
 
     static func isRunningOutput(_ processes: [AudioObjectID]) -> Bool {
