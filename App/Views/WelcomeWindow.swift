@@ -2,22 +2,23 @@ import AppKit
 import SwiftUI
 
 /// First-launch welcome (Phase 5 onboarding): where Silens lives, the one permission it asks for and why, and
-/// "Open at login". Shown once; reopened from Settings → About.
+/// "Open at login". Shown until dismissed once; reopened from Settings → About.
 @MainActor
 enum Welcome {
     static let shownKey = "welcomeShown"
     private static var window: NSWindow?
+    private static var observers: [NSObjectProtocol] = []
 
-    static func showIfFirstLaunch(model: AppModel, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: shownKey) else { return }
-        defaults.set(true, forKey: shownKey)
+    /// Recorded as seen only when dismissed (Get Started or the close button): a welcome that never came to the
+    /// front shows again next launch.
+    static func showIfFirstLaunch(model: AppModel) {
+        guard !UserDefaults.standard.bool(forKey: shownKey) else { return }
         show(model: model)
     }
 
     static func show(model: AppModel) {
         if let window {
-            window.makeKeyAndOrderFront(nil)
-            NSApplication.shared.activate()
+            bringToFront(window)
             return
         }
         let controller = NSHostingController(rootView: WelcomeView(model: model) { close() })
@@ -27,12 +28,38 @@ enum Welcome {
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+                MainActor.assumeIsolated { dismissed() }
+            },
+            // Floating until the user clicks it, then an ordinary window.
+            center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) {
+                [weak window] _ in
+                MainActor.assumeIsolated { window?.level = .normal }
+            },
+        ]
+        bringToFront(window)
+    }
+
+    /// Since macOS 14 activation is only a request, and a menu-bar-only app launched from Terminal or at login is
+    /// usually refused: the window opened behind everything (seen 2026-12-14), and `orderFrontRegardless` alone still
+    /// leaves it under the active app's window. It floats until clicked.
+    private static func bringToFront(_ window: NSWindow) {
+        if !window.isKeyWindow { window.level = .floating }
+        NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
-        NSApplication.shared.activate()   // menu-bar-only apps don't come forward on their own
+        window.orderFrontRegardless()
     }
 
     static func close() {
-        window?.close()
+        window?.close()   // → willClose → dismissed()
+    }
+
+    private static func dismissed() {
+        UserDefaults.standard.set(true, forKey: shownKey)
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
         window = nil
     }
 }
