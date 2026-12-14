@@ -145,7 +145,7 @@ public actor TapEngine {
     }
 
     private func fail(_ id: AppIdentity, _ error: TapError, now: ContinuousClock.Instant) {
-        engineLog.error("\(id.description, privacy: .public): \(error.description, privacy: .public)")
+        engineLog.error("\(id.description): \(error.description)")
         sessions[id] = nil
         failures[id] = (error.description, now)
     }
@@ -233,7 +233,7 @@ public actor TapEngine {
             let wanted = DeviceLookup.outputDevice(for: session.processes)?.id
             let alive = (try? AudioObject.system.devices().contains { $0.id == current }) ?? false
             guard wanted != current || !alive else { continue }
-            engineLog.notice("\(id.description, privacy: .public): output device changed, rebuilding")
+            engineLog.notice("\(id.description): output device changed, rebuilding")
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
         updateRateWatchers()
@@ -264,7 +264,7 @@ public actor TapEngine {
         let now = ContinuousClock.now
         guard let rate = try? AudioObject(id: device).nominalSampleRate() else { return }
         for (id, session) in sessions where session.outputDeviceID == device && session.sampleRate != rate {
-            engineLog.notice("\(id.description, privacy: .public): sample rate → \(rate, privacy: .public) Hz, rebuilding")
+            engineLog.notice("\(id.description): sample rate → \(rate) Hz, rebuilding")
             do { try session.rebuild() } catch { fail(id, error, now: now) }
         }
         publish()
@@ -284,13 +284,13 @@ public actor TapEngine {
         let s = makeStatus()
         guard s != lastPublished else { return }
         for (id, state) in s.states where lastPublished?.states[id] != state {
-            engineLog.info("\(id.description, privacy: .public) → \(String(describing: state), privacy: .public)")
+            engineLog.info("\(id.description) → \(String(describing: state))")
         }
         for id in (lastPublished?.states.keys).map(Set.init) ?? [] where s.states[id] == nil {
-            engineLog.info("\(id.description, privacy: .public) → untapped")
+            engineLog.info("\(id.description) → untapped")
         }
         if s.permission != lastPublished?.permission {
-            engineLog.notice("capture permission: \(String(describing: s.permission), privacy: .public)")
+            engineLog.notice("capture permission: \(String(describing: s.permission))")
         }
         lastPublished = s
         continuation.yield(s)

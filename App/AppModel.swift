@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var launchAtLogin: LaunchAtLogin.State = .disabled
     /// Why the last launch-at-login change failed, shown in Settings.
     private(set) var launchAtLoginError: String?
+    /// Whether the debug log window is open (set by the window itself; the Settings toggle follows it).
+    var isDebugLogOpen = false
 
     @ObservationIgnored private let processMonitor: ProcessMonitor
     @ObservationIgnored private let defaults: UserDefaults

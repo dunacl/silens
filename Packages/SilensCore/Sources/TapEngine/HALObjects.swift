@@ -4,8 +4,8 @@ import Foundation
 import OSLog
 import SilensDSP
 
-/// `log stream --predicate 'subsystem == "cl.hint.Silens"'` — what the soak test summarises.
-let engineLog = Logger(subsystem: "cl.hint.Silens", category: "TapEngine")
+/// `log stream --predicate 'subsystem == "cl.hint.Silens"'` — what the soak test summarises — and the in-app log window.
+let engineLog = EngineLog(category: "TapEngine")
 
 /// A failed Core Audio create/start call.
 public struct TapError: Error, Sendable, Equatable, CustomStringConvertible {
@@ -164,13 +164,13 @@ final class TapAggregate {
             // Overloads = the IO thread missed a deadline (an audible glitch). Logged for the soak test.
             let deviceName = (try? output.name()) ?? "?"
             let listener: AudioObjectPropertyListenerBlock = { _, _ in
-                engineLog.error("IO overload on aggregate \(aggregateID, privacy: .public) (\(deviceName, privacy: .public))")
+                engineLog.error("IO overload on aggregate \(aggregateID) (\(deviceName))")
             }
             var address = PropertyAddress.global(kAudioDeviceProcessorOverload).raw
             if AudioObjectAddPropertyListenerBlock(aggregateID, &address, Self.listenerQueue, listener) == noErr {
                 overloadListener = listener
             }
-            engineLog.info("aggregate \(aggregateID, privacy: .public) started on \(deviceName, privacy: .public) at \(self.sampleRate, privacy: .public) Hz")
+            engineLog.info("aggregate \(aggregateID) started on \(deviceName) at \(self.sampleRate) Hz")
         } catch let error as TapError {
             destroy()
             throw error

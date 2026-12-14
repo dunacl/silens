@@ -78,6 +78,8 @@ struct SettingsNote: View {
 struct GeneralSettingsView: View {
     let model: AppModel
     @Bindable private var preferences: PreferencesStore
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     init(model: AppModel) {
         self.model = model
@@ -160,6 +162,26 @@ struct GeneralSettingsView: View {
             }
             .silensSurface()
             SettingsNote("Apps that played recently stay in the menu, so you can adjust them before they play again.")
+
+            VStack(spacing: 10) {
+                SettingsRow(title: "Debug log") {
+                    Toggle("Debug log", isOn: Binding(
+                        get: { model.isDebugLogOpen },
+                        set: { show in
+                            if show {
+                                openWindow(id: DebugLogWindow.id)
+                                NSApplication.shared.activate()   // menu-bar-only apps don't come forward on their own
+                            } else {
+                                dismissWindow(id: DebugLogWindow.id)
+                            }
+                        }
+                    ))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                }
+            }
+            .silensSurface()
+            SettingsNote("Shows what Silens' audio engine is doing, live, in a separate window: useful when reporting a problem. Nothing is recorded or sent anywhere.")
         }
     }
 }

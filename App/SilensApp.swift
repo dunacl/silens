@@ -27,6 +27,14 @@ struct SilensApp: App {
         Settings {
             SettingsView(model: model)
         }
+
+        // Settings → General → Debug log. Never opens by itself (at launch or restored from last time).
+        Window("Silens Debug Log", id: DebugLogWindow.id) {
+            DebugLogWindow(model: model)
+        }
+        .defaultSize(width: 760, height: 420)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
     }
 }
 

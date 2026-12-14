@@ -198,7 +198,7 @@ final class TapSession {
                     // The remembered permission is stale: give the app its own audio back — unless it is muted,
                     // which a silent tap does just as well.
                     if !desired.muted {
-                        engineLog.notice("\(self.identity.description, privacy: .public): tap silent while playing, unmuting")
+                        engineLog.notice("\(self.identity.description): tap silent while playing, unmuting")
                         try tap.setMute(.unmuted)
                         try enterHandoff(now: now, buildingAggregate: false)
                     }

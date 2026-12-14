@@ -161,6 +161,46 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar"
+          }
+        }
+      }
+    },
+    "Clear the window (the log itself is kept)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar la ventana (el registro se conserva)"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar"
+          }
+        }
+      }
+    },
+    "Copy the shown messages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar los mensajes mostrados"
+          }
+        }
+      }
+    },
     "Couldn't change Open at login.": {
       "localizations": {
         "es": {
@@ -207,6 +247,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oscuro"
+          }
+        }
+      }
+    },
+    "Debug log": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registro de depuración"
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtrar"
           }
         }
       }
@@ -341,6 +401,26 @@
         }
       }
     },
+    "No messages match the filter.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún mensaje coincide con el filtro."
+          }
+        }
+      }
+    },
+    "No messages yet. The engine logs when an adjusted app changes state.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay mensajes. El motor registra cuando una app ajustada cambia de estado."
+          }
+        }
+      }
+    },
     "No output devices": {
       "localizations": {
         "es": {
@@ -427,6 +507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volumen de salida"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar"
           }
         }
       }
@@ -601,8 +691,28 @@
         }
       }
     },
+    "Shows what Silens' audio engine is doing, live, in a separate window: useful when reporting a problem. Nothing is recorded or sent anywhere.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra en vivo, en una ventana aparte, lo que hace el motor de audio de Silens: útil al informar de un problema. No se graba ni se envía nada."
+          }
+        }
+      }
+    },
     "Silens": {
       "shouldTranslate": false
+    },
+    "Silens Debug Log": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registro de depuración de Silens"
+          }
+        }
+      }
     },
     "Silens asks for “System Audio Recording Only” permission the first time you change an app's volume. Audio is processed live on your Mac and is never recorded or sent anywhere.": {
       "localizations": {
@@ -630,6 +740,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Iniciando…"
+          }
+        }
+      }
+    },
+    "Stop following new messages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de seguir los mensajes nuevos"
           }
         }
       }
