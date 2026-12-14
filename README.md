@@ -3,9 +3,9 @@
 A menu-bar app for macOS 15+ with per-app volume, output-device switching and alert-sound volume —
 built on Core Audio process taps, with **no** virtual audio driver, helper tool or root installer.
 
-Status: Phases 0–4 done (app list, output devices, per-app volume/mute/balance, Settings, appearance, alert volume,
-open at login).
-Next: Phase 5 — hardening and release.
+Status: feature-complete for 1.0. Phases 0–4 done (app list, output devices, per-app volume/mute/balance, Settings,
+appearance, alert volume, open at login); Phase 5 hardening done (onboarding, debug log, sleep/wake and device edge
+cases, app icon, Spanish review, VoiceOver). Before 1.0: version bump, clean-install check, a week of daily use.
 
 ## Documentation
 Full documentation is in [`docs/`](docs/README.md):
