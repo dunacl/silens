@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GeneralSettingsView(preferences: model.preferences)
+            GeneralSettingsView(model: model)
                 .tabItem { Label("General", systemImage: "gearshape") }
             AppsSettingsView(model: model)
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
@@ -23,6 +23,7 @@ struct SettingsView: View {
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
         .environment(\.silensStyle, model.preferences.value.style)
+        .onAppear { model.refreshSystemSettings() }   // F4/F5 may have changed in System Settings
     }
 }
 
@@ -75,10 +76,70 @@ struct SettingsNote: View {
 }
 
 struct GeneralSettingsView: View {
-    @Bindable var preferences: PreferencesStore
+    let model: AppModel
+    @Bindable private var preferences: PreferencesStore
+
+    init(model: AppModel) {
+        self.model = model
+        preferences = model.preferences
+    }
 
     var body: some View {
         SettingsPage {
+            VStack(spacing: 10) {
+                SettingsRow(title: "Open at login") {
+                    Toggle("Open at login", isOn: Binding(
+                        get: { model.launchAtLogin != .disabled },
+                        set: { model.setLaunchAtLogin($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                }
+                if model.launchAtLogin == .requiresApproval {
+                    Divider()
+                    HStack {
+                        Text("Allow Silens in System Settings → General → Login Items & Extensions.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button("Open Login Items Settings…") { LaunchAtLogin.openSystemSettings() }
+                            .silensButtonStyle()
+                    }
+                }
+                if let error = model.launchAtLoginError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .silensSurface()
+
+            VStack(spacing: 10) {
+                SettingsRow(title: "Alert volume") {
+                    if let volume = model.alertVolume {
+                        HStack(spacing: 6) {
+                            Image(systemName: "speaker.fill")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            Slider(value: Binding(get: { volume }, set: { model.setAlertVolume($0) }), in: 0...1)
+                                .frame(width: 180)
+                                .accessibilityLabel(Text("Alert volume"))
+                                .accessibilityValue(Text(volume, format: .percent.precision(.fractionLength(0))))
+                            Image(systemName: "speaker.wave.3.fill")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    } else {
+                        Text("Not available")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .silensSurface()
+            SettingsNote("How loud alerts and interface sounds play, relative to the output volume. The same setting as Alert volume in System Settings → Sound.")
+
             VStack(spacing: 10) {
                 SettingsRow(title: "Show recently active apps") {
                     Toggle("Show recently active apps", isOn: $preferences.value.showRecentApps)

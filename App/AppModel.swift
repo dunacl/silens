@@ -21,6 +21,12 @@ final class AppModel {
     private(set) var volumes: VolumeBook
     /// What the tap engine is doing per app, and the inferred capture permission.
     private(set) var engineStatus = EngineStatus()
+    /// System alert volume (F4), 0…1; nil if it can't be read. Re-read whenever Silens comes forward.
+    private(set) var alertVolume: Double?
+    /// Launch at login (F5), as the system reports it.
+    private(set) var launchAtLogin: LaunchAtLogin.State = .disabled
+    /// Why the last launch-at-login change failed, shown in Settings.
+    private(set) var launchAtLoginError: String?
 
     @ObservationIgnored private let processMonitor: ProcessMonitor
     @ObservationIgnored private let defaults: UserDefaults
@@ -28,6 +34,7 @@ final class AppModel {
     @ObservationIgnored private let deviceMonitor = OutputDeviceMonitor()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var volumeTask: Task<Void, Never>?
+    @ObservationIgnored private var alertVolumeTask: Task<Void, Never>?
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
     @ObservationIgnored private let tapEngine: TapEngine
     /// One ordered channel into the engine: rapid slider moves must not overtake each other.
@@ -125,6 +132,40 @@ final class AppModel {
         }
     }
 
+    // MARK: System settings (F4, F5)
+
+    /// Both can change in System Settings while Silens runs: read them again when Silens comes forward.
+    func refreshSystemSettings() {
+        alertVolume = AlertVolume.get()
+        launchAtLogin = LaunchAtLogin.state
+    }
+
+    /// Slider updates arrive quickly and each write takes a few ms: apply once the slider rests, then play the
+    /// alert sound at the new level (as System Settings does).
+    func setAlertVolume(_ volume: Double) {
+        alertVolume = volume
+        alertVolumeTask?.cancel()
+        alertVolumeTask = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            if AlertVolume.set(volume) {
+                NSSound.beep()
+            } else {
+                alertVolume = AlertVolume.get()   // snap back to the real value
+            }
+        }
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            try LaunchAtLogin.set(enabled)
+            launchAtLoginError = nil
+        } catch {
+            launchAtLoginError = String(localized: "Couldn't change Open at login.")
+        }
+        launchAtLogin = LaunchAtLogin.state
+    }
+
     // MARK: Wiring
 
     private func start() {
@@ -166,6 +207,13 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(30))
                 self?.now = Date()
             }
+        })
+
+        refreshSystemSettings()
+        workspaceObservers.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshSystemSettings() }
         })
 
         // Names and owners can change when apps launch or quit (e.g. a helper's owner appears).

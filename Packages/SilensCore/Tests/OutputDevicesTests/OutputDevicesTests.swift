@@ -131,3 +131,25 @@ struct LiveDeviceTests {
         #expect(after.map { abs($0 - current) < 0.02 } == true)
     }
 }
+
+/// F4: the system alert volume. Moves it by one percent and puts it back (inaudible, nothing plays).
+@Suite("Alert volume (live)", .enabled(if: hasOutputDevice, "needs an output device"), .serialized)
+@MainActor
+struct AlertVolumeTests {
+    @Test func readsAndWritesTheSystemAlertVolume() throws {
+        let original = try #require(AlertVolume.get())
+        #expect((0...1).contains(original))
+        defer { AlertVolume.set(original) }
+        let target = original >= 0.5 ? original - 0.01 : original + 0.01
+        #expect(AlertVolume.set(target))
+        let readBack = try #require(AlertVolume.get())
+        #expect(abs(readBack - target) < 0.006)
+    }
+
+    @Test func clampsOutOfRangeValues() throws {
+        let original = try #require(AlertVolume.get())
+        defer { AlertVolume.set(original) }
+        #expect(AlertVolume.set(1.7))
+        #expect(AlertVolume.get() == 1)
+    }
+}

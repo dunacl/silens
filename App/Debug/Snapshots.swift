@@ -24,7 +24,7 @@ enum Snapshots {
                 }
             }
             for theme in [ThemeChoice.light, .dark] {
-                renderView(GeneralSettingsView(preferences: model.preferences).environment(\.silensStyle, .classic).frame(width: 480),
+                renderView(GeneralSettingsView(model: model).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-general-classic-\(theme.rawValue).png"))
                 renderView(AppearanceSettingsView(preferences: model.preferences).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-appearance-classic-\(theme.rawValue).png"))
@@ -42,8 +42,11 @@ enum Snapshots {
                 live.snapshot(to: dir.appendingPathComponent("live-\(style.rawValue)-\(Int(Date().timeIntervalSince1970 * 1000) % 100000).png"))
             }
             model.preferences.value.style = original
-            if let adjusted { model.resetVolume(for: adjusted.id) }   // before terminate: it never returns
-            NSApplication.shared.terminate(nil)
+            if let adjusted { model.resetVolume(for: adjusted.id) }
+            // Not `terminate`: its quit handler waits for work that needs the main actor, which this task holds
+            // (deadlock). Release every adjusted app directly, then exit.
+            await model.shutdown()
+            exit(0)
         }
     }
 
