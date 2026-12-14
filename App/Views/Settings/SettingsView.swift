@@ -288,6 +288,9 @@ struct AboutSettingsView: View {
                  : "App grouping: basic (Safari and other WebKit apps may share one row)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text("Free software under the GNU GPL v3.0.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Button("Show Welcome…") { Welcome.show(model: model) }
                 .silensButtonStyle()
                 .padding(.top, 4)

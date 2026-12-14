@@ -301,6 +301,16 @@
         }
       }
     },
+    "Free software under the GNU GPL v3.0.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Software libre bajo la GNU GPL v3.0."
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "es": {

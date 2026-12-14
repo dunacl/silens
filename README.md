@@ -16,6 +16,15 @@ Full documentation is in [`docs/`](docs/README.md):
 [development](docs/development.md) ·
 [security & privacy](docs/security-and-privacy.md).
 
+## Install
+Silens 1.0 is **not notarized** (no Apple Developer account yet), so macOS blocks it the first time:
+1. Open the DMG and drag **Silens** to Applications.
+2. Open Silens. macOS says it can't verify it: click **Done**.
+3. Open System Settings → Privacy & Security, scroll to *Security*, click **Open Anyway** next to Silens, and confirm.
+   (On macOS 15 and later, Control-click → Open no longer skips this step.)
+
+Because the build is signed only ad hoc, macOS may ask again for "System Audio Recording" permission after each update.
+
 ## Requirements
 - macOS 15.0 or later to run.
 - Xcode 26 or later to build (macOS 26 SDK, Swift 6.2+).
@@ -43,3 +52,6 @@ Or open `Silens.xcodeproj` in Xcode and run the **Silens** scheme. Details: [doc
 
 ## Languages
 English (development language) and Spanish. All user-facing text goes through `Localizable.xcstrings` / `InfoPlist.xcstrings`.
+
+## License
+Silens is free software, licensed under the [GNU General Public License v3.0](LICENSE).
