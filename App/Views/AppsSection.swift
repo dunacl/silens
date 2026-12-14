@@ -14,6 +14,9 @@ struct AppsSection: View {
                 .foregroundStyle(.secondary)
             if model.engineStatus.permission == .likelyDenied {
                 PermissionBanner()
+            } else if model.engineStatus.permission == .unknown,
+                      model.engineStatus.states.values.contains(.waitingForAudio) {
+                PermissionPendingHint()
             }
             let apps = model.visibleApps
             if apps.isEmpty {

@@ -42,6 +42,13 @@ struct SilensApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var model: AppModel?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if CommandLine.arguments.contains("--snapshot-dir") { return }
+        #endif
+        if let model = Self.model { Welcome.showIfFirstLaunch(model: model) }
+    }
     /// Upper bound on the wait: the engine's queue can be blocked (e.g. by the capture-permission prompt).
     static let shutdownTimeout: Duration = .seconds(1)
     private var terminating = false

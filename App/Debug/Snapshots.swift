@@ -33,6 +33,13 @@ enum Snapshots {
                 renderView(PermissionsSettingsView(permission: .granted).environment(\.silensStyle, .classic).frame(width: 480),
                            theme: theme, to: dir.appendingPathComponent("settings-permissions-classic-\(theme.rawValue).png"))
             }
+            for theme in [ThemeChoice.light, .dark] {
+                renderView(WelcomeView(model: model), theme: theme,
+                           to: dir.appendingPathComponent("welcome-\(theme.rawValue).png"))
+                renderView(VStack(alignment: .leading, spacing: 12) { PermissionPendingHint(); PermissionBanner() }
+                               .padding().frame(width: 320),
+                           theme: theme, to: dir.appendingPathComponent("permission-states-\(theme.rawValue).png"))
+            }
             // Live propagation: one hosted view, flip the stored preference, snapshot after each change.
             let original = model.preferences.value.style
             let live = LiveHost(model: model)

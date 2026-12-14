@@ -151,6 +151,16 @@
         }
       }
     },
+    "Changes apply when the app plays sound. The first time, macOS asks you to allow Silens to record system audio.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios se aplican cuando la app reproduce sonido. La primera vez, macOS te pedirá que permitas a Silens grabar el audio del sistema."
+          }
+        }
+      }
+    },
     "Classic": {
       "localizations": {
         "es": {
@@ -177,6 +187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vaciar la ventana (el registro se conserva)"
+          }
+        }
+      }
+    },
+    "Click its speaker icon to set each app's volume and balance, mute it, or choose the output device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic en su icono de altavoz para ajustar el volumen y el balance de cada app, silenciarla o elegir el dispositivo de salida."
           }
         }
       }
@@ -277,6 +297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "General"
+          }
+        }
+      }
+    },
+    "Get Started": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar"
           }
         }
       }
@@ -451,6 +481,16 @@
         }
       }
     },
+    "One permission, asked once.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un solo permiso, pedido una vez."
+          }
+        }
+      }
+    },
     "Open Login Items Settings…": {
       "localizations": {
         "es": {
@@ -467,6 +507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir ajustes de Privacidad y seguridad…"
+          }
+        }
+      }
+    },
+    "Open Silens at login": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Silens al iniciar sesión"
           }
         }
       }
@@ -671,6 +721,16 @@
         }
       }
     },
+    "Show Welcome…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar bienvenida…"
+          }
+        }
+      }
+    },
     "Show options for %@": {
       "localizations": {
         "es": {
@@ -730,6 +790,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Silens aún no puede oír las apps"
+          }
+        }
+      }
+    },
+    "Silens lives in the menu bar.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silens vive en la barra de menús."
           }
         }
       }
@@ -794,6 +864,16 @@
         }
       }
     },
+    "The first time you change an app's volume, macOS asks you to allow Silens to record system audio. Silens needs it to change other apps' volume. Audio is processed live on your Mac and is never recorded or sent anywhere.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La primera vez que cambies el volumen de una app, macOS te pedirá que permitas a Silens grabar el audio del sistema. Silens lo necesita para cambiar el volumen de otras apps. El audio se procesa en vivo en tu Mac y nunca se graba ni se envía a ningún sitio."
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "es": {
@@ -846,6 +926,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volumen de %@"
+          }
+        }
+      }
+    },
+    "Welcome to Silens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te damos la bienvenida a Silens"
           }
         }
       }

@@ -17,7 +17,7 @@ struct SettingsView: View {
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
             PermissionsSettingsView(permission: model.engineStatus.permission)
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
-            AboutSettingsView(usesPreciseGrouping: model.usesPreciseGrouping)
+            AboutSettingsView(model: model)
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
         .frame(width: 480)
@@ -261,7 +261,8 @@ struct PermissionsSettingsView: View {
 }
 
 struct AboutSettingsView: View {
-    let usesPreciseGrouping: Bool
+    let model: AppModel
+    private var usesPreciseGrouping: Bool { model.usesPreciseGrouping }
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -287,6 +288,9 @@ struct AboutSettingsView: View {
                  : "App grouping: basic (Safari and other WebKit apps may share one row)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Button("Show Welcome…") { Welcome.show(model: model) }
+                .silensButtonStyle()
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
