@@ -7,15 +7,6 @@ Status: feature-complete for 1.0. Phases 0–4 done (app list, output devices, p
 appearance, alert volume, open at login); Phase 5 hardening done (onboarding, debug log, sleep/wake and device edge
 cases, app icon, Spanish review, VoiceOver). Before 1.0: version bump, clean-install check, a week of daily use.
 
-## Documentation
-Full documentation is in [`docs/`](docs/README.md):
-[architecture](docs/architecture.md) ·
-[audio engine](docs/audio-engine.md) ·
-[specification](docs/specification.md) ·
-[Core Audio findings](docs/core-audio-findings.md) ·
-[development](docs/development.md) ·
-[security & privacy](docs/security-and-privacy.md).
-
 ## Install
 Silens 1.0 is **not notarized** (no Apple Developer account yet), so macOS blocks it the first time:
 1. Open the DMG and drag **Silens** to Applications.
@@ -39,7 +30,7 @@ make test-live  # + live tap tests (needs audio output and the capture permissio
 make check      # tests, build, launch check — what CI runs
 make release    # release DMG → build/release
 ```
-Or open `Silens.xcodeproj` in Xcode and run the **Silens** scheme. Details: [docs/development.md](docs/development.md).
+Or open `Silens.xcodeproj` in Xcode and run the **Silens** scheme.
 
 ## Layout
 | Path | What |
@@ -48,7 +39,6 @@ Or open `Silens.xcodeproj` in Xcode and run the **Silens** scheme. Details: [doc
 | `Packages/SilensCore/` | Swift package with all non-UI code: `AudioHAL`, `ProcessMonitor`, `OutputDevices`, `TapEngine`, `SilensDSP` (C), `Preferences` |
 | `Scripts/` | Tests, release build, CI helpers, soak test |
 | `Spikes/` | Phase 0 experiments (not shipped; CI uses the spike CLI for an API smoke test) |
-| `docs/` | Documentation |
 
 ## Languages
 English (development language) and Spanish. All user-facing text goes through `Localizable.xcstrings` / `InfoPlist.xcstrings`.

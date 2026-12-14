@@ -56,7 +56,7 @@ test-live: ## All tests incl. live taps (needs audio output + "System Audio Reco
 test-pinned: ## Live test: app pinned to a non-default device (needs 2 output devices)
 	cd $(PACKAGE) && SILENS_LIVE_TAP_TESTS=1 swift test --filter PinnedDevice
 
-test-hardware: ## Phase 3 hardware checks: tap stream position, sample-rate change, pinned device (docs/hardware-checks.md)
+test-hardware: ## Phase 3 hardware checks: tap stream position, sample-rate change, pinned device
 	cd $(PACKAGE) && SILENS_LIVE_TAP_TESTS=1 swift test --filter 'HardwareChecks|PinnedDevice'
 
 test-one: ## Run tests matching FILTER, e.g. make test-one FILTER=GroupingTests
