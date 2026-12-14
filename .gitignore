@@ -15,6 +15,7 @@ xcuserdata/
 
 # Private roadmap (public docs live in docs/)
 PLAN.md
+docs/
 
 # Spikes: generated
 Spikes/dist/
